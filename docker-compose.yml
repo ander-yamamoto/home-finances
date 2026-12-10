@@ -1,6 +1,6 @@
 services:
   web:
-    image: ghcr.io/SEU_USUARIO_GITHUB/financas-homelab:latest
+    image: ghcr.io/ander-yamamoto/home-finances:latest
     container_name: financas-homelab
     restart: unless-stopped
     ports:
