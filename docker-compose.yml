@@ -1,0 +1,14 @@
+services:
+  web:
+    image: ghcr.io/SEU_USUARIO_GITHUB/financas-homelab:latest
+    container_name: financas-homelab
+    restart: unless-stopped
+    ports:
+      - "8085:8000"
+    environment:
+      - ENVIRONMENT=production
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
