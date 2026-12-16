@@ -1,0 +1,33 @@
+services:
+  web:
+    image: ghcr.io/SEU_USUARIO_GITHUB/home-finances:latest
+    container_name: home-finances
+    restart: unless-stopped
+    ports:
+      - "8085:8000"
+    environment:
+      - ENVIRONMENT=production
+    labels:
+      # Habilita o monitoramento exclusivo deste container pelo Watchtower
+      - "com.centurylinklabs.watchtower.enable=true"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  watchtower:
+    image: containrrr/watchtower:latest
+    container_name: watchtower-financas
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Compartilha as credenciais salvas no passo 1 para autenticar no GHCR
+      - /root/.docker/config.json:/config.json:ro
+    environment:
+      # Verifica se há nova imagem a cada 60 segundos (ideal para validar o CD)
+      - WATCHTOWER_POLL_INTERVAL=60
+      # Atualiza apenas containers que tenham a label enable=true
+      - WATCHTOWER_LABEL_ENABLE=true
+      # Remove imagens antigas automaticamente para não lotar o disco
+      - WATCHTOWER_CLEANUP=true

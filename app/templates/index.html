@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ app_name }}</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    <script src="https://unpkg.com/htmx.org@2.0.3"></script>
+</head>
+<body>
+    <main class="container">
+        <header>
+            <h1>{{ app_name }}</h1>
+            <p>Ambiente: <strong>{{ environment }}</strong> | Versão: <code>{{ version }}</code></p>
+        </header>
+        <article>
+            <header>Status da Esteira CI/CD</header>
+            <p>Walking Skeleton operando no homelab. Pronto para receber o banco de dados na Etapa 1.</p>
+            <button hx-get="/health" hx-target="#health-result" hx-swap="innerHTML">
+                Testar Healthcheck via HTMX
+            </button>
+            <pre id="health-result" style="margin-top: 1rem;"></pre>
+        </article>
+    </main>
+</body>
+</html>

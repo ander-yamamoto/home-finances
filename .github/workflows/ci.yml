@@ -1,0 +1,29 @@
+name: CI - Quality & Tests
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          enable-cache: true
+
+      - name: Instalar dependências (travadas pelo uv.lock)
+        run: uv sync --frozen
+
+      - name: Verificar Lint (Ruff)
+        run: uv run ruff check .
+
+      - name: Verificar Formatação (Ruff)
+        run: uv run ruff format --check .
+
+      - name: Executar Testes (Pytest)
+        run: uv run pytest -v
