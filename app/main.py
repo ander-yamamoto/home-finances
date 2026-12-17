@@ -54,12 +54,55 @@ def dashboard(request: Request):
 
     return templates.TemplateResponse(
         request=request,
-        name="dashboard.html",
+        name="pages/dashboard.html",
         context={
             "app_name": settings.app_name,
             "version": settings.app_version,
             "environment": settings.environment,
+            "active_page": "dashboard",
             "resumo": resumo,
             "categorias": categorias,
+        },
+    )
+
+
+@app.get("/projecoes", response_class=HTMLResponse)
+def projecoes(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="pages/projecoes.html",
+        context={
+            "app_name": settings.app_name,
+            "version": settings.app_version,
+            "environment": settings.environment,
+            "active_page": "projecoes",
+        },
+    )
+
+
+@app.get("/lancamentos", response_class=HTMLResponse)
+def lancamentos(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="pages/lancamentos.html",
+        context={
+            "app_name": settings.app_name,
+            "version": settings.app_version,
+            "environment": settings.environment,
+            "active_page": "lancamentos",
+        },
+    )
+
+
+@app.get("/configuracoes", response_class=HTMLResponse)
+def configuracoes(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="pages/configuracoes.html",
+        context={
+            "app_name": settings.app_name,
+            "version": settings.app_version,
+            "environment": settings.environment,
+            "active_page": "configuracoes",
         },
     )
