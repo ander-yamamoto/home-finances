@@ -1,6 +1,6 @@
 services:
   web:
-    image: ghcr.io/SEU_USUARIO_GITHUB/home-finances:latest
+    image: ghcr.io/ander-yamamoto/home-finances:latest
     container_name: home-finances
     restart: unless-stopped
     ports:
