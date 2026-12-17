@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  {% include "components/_navbar.html" %}
+
+  <main class="container">
+    {% block content %}{% endblock %}
+
+    <footer class="app-footer">
+      <span>Ambiente: <strong>{{ environment }}</strong> | Versão: <code>{{ version }}</code></span>
+    </footer>
+  </main>
+</body>
+</html>
