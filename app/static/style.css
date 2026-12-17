@@ -494,22 +494,107 @@ body {
   color: var(--muted);
 }
 
+
+/* Controles de ações e menu hambúrguer (desktop: oculto) */
+.menu-toggle {
+  display: none;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.hamburger-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.hamburger-btn:hover {
+  background: var(--bg);
+  color: var(--text);
+}
+
+
 /* Responsividade (celular/tablet) */
 @media (max-width: 900px) {
+  .topbar-content {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 64px;
+    padding-top: 0.65rem;
+    padding-bottom: 0.65rem;
+  }
+
+  .brand {
+    order: 1;
+  }
+
+  .topbar-actions {
+    order: 2;
+  }
+
+  .hamburger-btn {
+    display: inline-flex;
+  }
+
+  /* Abas ficam escondidas por padrão no mobile */
+  .tabs {
+    display: none;
+    order: 3;
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+    padding-top: 0.75rem;
+    margin-top: 0.5rem;
+    border-top: 1px solid var(--border);
+  }
+
+  /* Quando o checkbox é marcado, exibe o menu em lista vertical */
+  .menu-toggle:checked ~ .tabs {
+    display: flex;
+  }
+
+  .tab {
+    padding: 0.65rem 0.85rem;
+  }
+
   .cards-grid {
     grid-template-columns: 1fr;
   }
 
-  .tabs {
-    display: none;
+.categoria-row {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "info values"
+      "bar badge";
+    gap: 0.5rem 0.75rem;
+    align-items: center;
   }
 
-  .categoria-row {
-    grid-template-columns: 1fr auto;
-    gap: 0.5rem;
+  .cat-info {
+    grid-area: info;
+  }
+
+  .cat-values {
+    grid-area: values;
   }
 
   .progress-bar {
-    grid-column: 1 / -1;
+    grid-area: bar;
+  }
+
+  .pct-badge {
+    grid-area: badge;
+    min-width: 64px;
+    justify-self: end;
   }
 }
