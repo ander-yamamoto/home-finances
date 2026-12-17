@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ app_name }} — Dashboard</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-content">
+      <h1>{{ app_name }}</h1>
+      <nav>
+        <a href="/" class="active">Dashboard</a>
+        <a href="#" class="disabled" title="Sprint 3">Lançamentos</a>
+        <a href="#" class="disabled" title="Sprint 3">Configurações</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <h2>Visão Geral</h2>
+      <span class="badge">{{ resumo.mes_referencia }} (Mock)</span>
+    </div>
+
+    <section class="cards-grid">
+      <div class="card">
+        <span class="card-label">Entradas</span>
+        <strong class="card-value positivo">R$ {{ "%.2f"|format(resumo.entradas)|replace(".", ",") }}</strong>
+      </div>
+      <div class="card">
+        <span class="card-label">Saídas Reais</span>
+        <strong class="card-value">R$ {{ "%.2f"|format(resumo.saidas_reais)|replace(".", ",") }}</strong>
+      </div>
+      <div class="card">
+        <span class="card-label">Provisão Anual (1/12)</span>
+        <strong class="card-value provisao">R$ {{ "%.2f"|format(resumo.provisao_anual_mes)|replace(".", ",") }}</strong>
+      </div>
+      <div class="card">
+        <span class="card-label">Saldo Operacional</span>
+        <strong class="card-value positivo">R$ {{ "%.2f"|format(resumo.saldo_operacional)|replace(".", ",") }}</strong>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h3>Projeção vs. Real por Categoria</h3>
+      <div class="categorias-lista">
+        {% for cat in categorias %}
+        <div class="categoria-item">
+          <div class="categoria-header">
+            <span class="categoria-nome">{{ cat.nome }}</span>
+            <span class="categoria-valores">
+              <strong>R$ {{ "%.2f"|format(cat.real)|replace(".", ",") }}</strong>
+              / R$ {{ "%.2f"|format(cat.projetado)|replace(".", ",") }}
+            </span>
+          </div>
+          <div class="progress-bar">
+            <div
+              class="progress-fill {% if cat.estourou %}alerta{% endif %}"
+              style="width: {{ cat.percentual }}%;"
+            ></div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+  </main>
+</body>
+</html>
