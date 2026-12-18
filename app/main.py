@@ -190,6 +190,10 @@ def projecoes(
 
     entradas_previstas = Decimal("0.00")
     itens_entradas: list[dict] = []
+    total_projetado = Decimal("0.00")
+    total_provisoes = Decimal("0.00")
+    itens_por_categoria: dict[int, list[dict]] = {}
+    total_por_categoria: dict[int, Decimal] = {}
 
     for proj_item, item_orc in itens_proj:
         if item_orc.tipo == TipoLancamento.ENTRADA:
@@ -204,15 +208,6 @@ def projecoes(
                     "valor_mensal": proj_item.valor_mensal,
                 }
             )
-            continue
-    total_projetado = Decimal("0.00")
-    total_provisoes = Decimal("0.00")
-    itens_por_categoria: dict[int, list[dict]] = {}
-    total_por_categoria: dict[int, Decimal] = {}
-
-    for proj_item, item_orc in itens_proj:
-        if item_orc.tipo == TipoLancamento.ENTRADA:
-            entradas_previstas += proj_item.valor_mensal
             continue
 
         total_projetado += proj_item.valor_mensal
@@ -255,7 +250,6 @@ def projecoes(
             }
         )
 
-    # <--- NOVO: busca os itens de orçamento para popular o <select> do formulário
     itens_orcamento = session.exec(
         select(ItemOrcamento)
         .options(joinedload(ItemOrcamento.categoria))
