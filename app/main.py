@@ -2,7 +2,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -46,12 +46,28 @@ templates.env.filters["brl"] = format_brl
 templates.env.filters["pct"] = format_pct
 
 
+def _parse_mes(mes: str) -> tuple[str, int, int, date, date]:
+    """Valida 'YYYY-MM' e retorna (mes_str, ano, mes_num, data_inicio, data_fim)."""
+    try:
+        ano, mes_num = map(int, mes.split("-"))
+        data_inicio = date(ano, mes_num, 1)
+    except ValueError:
+        hoje_dt = date.today()
+        ano, mes_num = hoje_dt.year, hoje_dt.month
+        mes = f"{ano:04d}-{mes_num:02d}"
+        data_inicio = date(ano, mes_num, 1)
+
+    data_fim = date(ano + 1, 1, 1) if mes_num == 12 else date(ano, mes_num + 1, 1)
+    return mes, ano, mes_num, data_inicio, data_fim
+
+
 @app.get("/", response_class=HTMLResponse)
 def dashboard(
     request: Request,
     session: SessionDep,
     mes: str = "2026-12",
 ):
+    mes, _, _, data_inicio, data_fim = _parse_mes(mes)
     projecao = session.exec(
         select(ProjecaoMensal).where(ProjecaoMensal.mes_referencia == mes)
     ).first()
@@ -85,9 +101,9 @@ def dashboard(
             )
 
     # Lançamentos realizados no mês
-    ano, mes_num = map(int, mes.split("-"))
-    data_inicio = date(ano, mes_num, 1)
-    data_fim = date(ano + 1, 1, 1) if mes_num == 12 else date(ano, mes_num + 1, 1)
+    # ano, mes_num = map(int, mes.split("-"))
+    # data_inicio = date(ano, mes_num, 1)
+    # data_fim = date(ano + 1, 1, 1) if mes_num == 12 else date(ano, mes_num + 1, 1)
 
     lancamentos_db = session.exec(
         select(Lancamento).where(
@@ -155,6 +171,7 @@ def projecoes(
     session: SessionDep,
     mes: str = "2026-12",
 ):
+    mes, _, _, _, _ = _parse_mes(mes)
     projecao = session.exec(
         select(ProjecaoMensal).where(ProjecaoMensal.mes_referencia == mes)
     ).first()
@@ -234,14 +251,48 @@ def projecoes(
     return templates.TemplateResponse(request, "pages/projecoes.html", context)
 
 
+def _calcular_resumo_mes(session: SessionDep, mes: str) -> dict:
+    ano, mes_num = map(int, mes.split("-"))
+    data_inicio = date(ano, mes_num, 1)
+    data_fim = date(ano + 1, 1, 1) if mes_num == 12 else date(ano, mes_num + 1, 1)
+
+    lancamentos_mes = session.exec(
+        select(Lancamento).where(
+            Lancamento.data >= data_inicio, Lancamento.data < data_fim
+        )
+    ).all()
+
+    total_entradas = sum(
+        (item.valor for item in lancamentos_mes if item.tipo == TipoLancamento.ENTRADA),
+        Decimal("0.00"),
+    )
+    total_saidas = sum(
+        (item.valor for item in lancamentos_mes if item.tipo == TipoLancamento.SAIDA),
+        Decimal("0.00"),
+    )
+    return {
+        "total_entradas": total_entradas,
+        "total_saidas": total_saidas,
+        "saldo": total_entradas - total_saidas,
+        "total_registros": len(lancamentos_mes),
+    }
+
+
 @app.get("/lancamentos", response_class=HTMLResponse)
 def lancamentos(
     request: Request,
     session: SessionDep,
     mes: str = "2026-12",
 ):
-    ano, mes_num = map(int, mes.split("-"))
-    data_inicio = date(ano, mes_num, 1)
+    try:
+        ano, mes_num = map(int, mes.split("-"))
+        data_inicio = date(ano, mes_num, 1)
+    except ValueError:
+        hoje_dt = date.today()
+        ano, mes_num = hoje_dt.year, hoje_dt.month
+        mes = f"{ano:04d}-{mes_num:02d}"
+        data_inicio = date(ano, mes_num, 1)
+
     data_fim = date(ano + 1, 1, 1) if mes_num == 12 else date(ano, mes_num + 1, 1)
 
     lancamentos_db = session.exec(
@@ -264,8 +315,10 @@ def lancamentos(
         Decimal("0.00"),
     )
 
-    categorias = session.exec(
-        select(Categoria).where(Categoria.ativa.is_(True)).order_by(Categoria.nome)
+    itens_orcamento = session.exec(
+        select(ItemOrcamento)
+        .options(joinedload(ItemOrcamento.categoria))
+        .order_by(ItemOrcamento.nome)
     ).all()
     modos_pagamento = session.exec(
         select(ModoPagamento)
@@ -273,17 +326,188 @@ def lancamentos(
         .order_by(ModoPagamento.nome)
     ).all()
 
+    hoje_dt = date.today()
+    data_padrao = (
+        hoje_dt.isoformat()
+        if (hoje_dt.year == ano and hoje_dt.month == mes_num)
+        else data_inicio.isoformat()
+    )
+
     context = {
         "active_page": "lancamentos",
         "mes_referencia": mes,
+        "data_padrao": data_padrao,
         "lancamentos": lancamentos_db,
         "total_entradas": total_entradas,
         "total_saidas": total_saidas,
         "saldo": total_entradas - total_saidas,
-        "categorias": categorias,
+        "itens_orcamento": itens_orcamento,
         "modos_pagamento": modos_pagamento,
     }
     return templates.TemplateResponse(request, "pages/lancamentos.html", context)
+
+
+def _get_lancamento_completo(session: SessionDep, lancamento_id: int) -> Lancamento:
+    lanc = session.exec(
+        select(Lancamento)
+        .options(
+            joinedload(Lancamento.item),
+            joinedload(Lancamento.categoria),
+            joinedload(Lancamento.modo_pagamento),
+        )
+        .where(Lancamento.id == lancamento_id)
+    ).first()
+    if not lanc:
+        raise HTTPException(status_code=404, detail="Lançamento não encontrado")
+    return lanc
+
+
+@app.post("/lancamentos", response_class=HTMLResponse)
+def criar_lancamento(
+    request: Request,
+    session: SessionDep,
+    data_lanc: Annotated[date, Form()],
+    item_id: Annotated[int, Form()],
+    descricao: Annotated[str, Form()],
+    modo_pagamento_id: Annotated[int, Form()],
+    valor: Annotated[Decimal, Form()],
+):
+    item = session.get(ItemOrcamento, item_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Item de orçamento não encontrado")
+
+    novo = Lancamento(
+        data=data_lanc,
+        descricao=descricao.strip(),
+        valor=valor,
+        tipo=item.tipo,
+        item_id=item.id,
+        categoria_id=item.categoria_id,
+        modo_pagamento_id=modo_pagamento_id,
+    )
+    session.add(novo)
+    session.commit()
+    session.refresh(novo)
+
+    lanc = _get_lancamento_completo(session, novo.id)
+    mes = f"{data_lanc.year:04d}-{data_lanc.month:02d}"
+    resumo = _calcular_resumo_mes(session, mes)
+
+    row_html = templates.get_template("partials/lancamento_row.html").render(
+        {"request": request, "lanc": lanc}
+    )
+    cards_html = templates.get_template("partials/lancamentos_cards.html").render(
+        {"request": request, "oob": True, **resumo}
+    )
+    contador_html = (
+        f'<span id="contador-lancamentos" class="subtitle" hx-swap-oob="true">'
+        f"{resumo['total_registros']} registro(s)</span>"
+    )
+    return HTMLResponse(content=row_html + cards_html + contador_html)
+
+
+@app.put("/lancamentos/{lancamento_id}", response_class=HTMLResponse)
+def atualizar_lancamento(
+    request: Request,
+    session: SessionDep,
+    lancamento_id: int,
+    data_lanc: Annotated[date, Form()],
+    item_id: Annotated[int, Form()],
+    descricao: Annotated[str, Form()],
+    modo_pagamento_id: Annotated[int, Form()],
+    valor: Annotated[Decimal, Form()],
+):
+    lanc = session.get(Lancamento, lancamento_id)
+    if not lanc:
+        raise HTTPException(status_code=404, detail="Lançamento não encontrado")
+
+    item = session.get(ItemOrcamento, item_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Item de orçamento não encontrado")
+
+    lanc.data = data_lanc
+    lanc.descricao = descricao.strip()
+    lanc.valor = valor
+    lanc.tipo = item.tipo
+    lanc.item_id = item.id
+    lanc.categoria_id = item.categoria_id
+    lanc.modo_pagamento_id = modo_pagamento_id
+
+    session.add(lanc)
+    session.commit()
+
+    lanc_atualizado = _get_lancamento_completo(session, lanc.id)
+    mes = f"{data_lanc.year:04d}-{data_lanc.month:02d}"
+    resumo = _calcular_resumo_mes(session, mes)
+
+    row_html = templates.get_template("partials/lancamento_row.html").render(
+        {"request": request, "lanc": lanc_atualizado}
+    )
+    cards_html = templates.get_template("partials/lancamentos_cards.html").render(
+        {"request": request, "oob": True, **resumo}
+    )
+    return HTMLResponse(content=row_html + cards_html)
+
+
+@app.get("/lancamentos/{lancamento_id}/edit", response_class=HTMLResponse)
+def editar_lancamento_form(request: Request, session: SessionDep, lancamento_id: int):
+    lanc = _get_lancamento_completo(session, lancamento_id)
+    itens_orcamento = session.exec(
+        select(ItemOrcamento)
+        .options(joinedload(ItemOrcamento.categoria))
+        .order_by(ItemOrcamento.nome)
+    ).all()
+    modos_pagamento = session.exec(
+        select(ModoPagamento)
+        .where(ModoPagamento.ativo.is_(True))
+        .order_by(ModoPagamento.nome)
+    ).all()
+    return templates.TemplateResponse(
+        request,
+        "partials/lancamento_edit_row.html",
+        {
+            "lanc": lanc,
+            "itens_orcamento": itens_orcamento,
+            "modos_pagamento": modos_pagamento,
+        },
+    )
+
+
+@app.delete("/lancamentos/{lancamento_id}", response_class=HTMLResponse)
+def excluir_lancamento(
+    request: Request,
+    session: SessionDep,
+    lancamento_id: int,
+):
+    lanc = session.get(Lancamento, lancamento_id)
+    if not lanc:
+        raise HTTPException(status_code=404, detail="Lançamento não encontrado")
+
+    mes = f"{lanc.data.year:04d}-{lanc.data.month:02d}"
+    session.delete(lanc)
+    session.commit()
+
+    resumo = _calcular_resumo_mes(session, mes)
+    cards_html = templates.get_template("partials/lancamentos_cards.html").render(
+        {"request": request, "oob": True, **resumo}
+    )
+    contador_html = (
+        f'<span id="contador-lancamentos" class="subtitle" hx-swap-oob="true">'
+        f"{resumo['total_registros']} registro(s)</span>"
+    )
+    return HTMLResponse(content=cards_html + contador_html)
+
+
+@app.get("/lancamentos/{lancamento_id}", response_class=HTMLResponse)
+def obter_lancamento_row(
+    request: Request,
+    session: SessionDep,
+    lancamento_id: int,
+):
+    lanc = _get_lancamento_completo(session, lancamento_id)
+    return templates.TemplateResponse(
+        request, "partials/lancamento_row.html", {"lanc": lanc}
+    )
 
 
 @app.get("/configuracoes", response_class=HTMLResponse)

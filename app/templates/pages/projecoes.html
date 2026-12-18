@@ -9,9 +9,16 @@
     <p class="subtitle">Defina suas entradas estimadas e o teto de gasto mensal por categoria.</p>
   </div>
   <div class="month-selector">
-    <select aria-label="Selecionar mês">
-      <option selected>{{ mes_referencia }}</option>
-    </select>
+    <form method="get" action="/projecoes" style="margin: 0;">
+      <input
+        type="month"
+        name="mes"
+        value="{{ mes_referencia }}"
+        aria-label="Selecionar mês"
+        onchange="this.form.submit()"
+        style="margin: 0; padding: 0.45rem 0.65rem;"
+      >
+    </form>
   </div>
 </section>
 

@@ -1,0 +1,45 @@
+<tr id="lancamento-{{ lanc.id }}" style="border-bottom: 1px solid #f1f5f9;">
+  <td style="padding: 0.75rem 0.5rem; white-space: nowrap;">
+    {{ lanc.data.strftime("%d/%m/%Y") }}
+  </td>
+  <td style="padding: 0.75rem 0.5rem; font-weight: 500;">
+    {{ lanc.item.nome if lanc.item else "—" }}
+  </td>
+  <td class="hide-mobile" style="padding: 0.75rem 0.5rem;">
+    {{ lanc.categoria.nome if lanc.categoria else "—" }}
+  </td>
+  <td class="hide-mobile" style="padding: 0.75rem 0.5rem; color: #475569;">
+    {{ lanc.descricao }}
+  </td>
+  <td class="col-pagamento" style="padding: 0.75rem 0.5rem; white-space: nowrap;">
+    {{ lanc.modo_pagamento.nome if lanc.modo_pagamento else "—" }}
+  </td>
+  <td
+    style="padding: 0.75rem 0.5rem; text-align: right; font-weight: 600; white-space: nowrap; {% if lanc.tipo.value == 'entrada' %}color: #009E73;{% else %}color: #D55E00;{% endif %}"
+  >
+    {% if lanc.tipo.value == "entrada" %}+{% else %}-{% endif %} R$ {{ lanc.valor | brl }}
+  </td>
+  <td style="padding: 0.75rem 0.5rem; text-align: right; white-space: nowrap;">
+    <button
+      type="button"
+      class="outline"
+      style="padding: 0.25rem 0.5rem; font-size: 0.8rem; margin: 0 0.2rem 0 0; width: auto;"
+      hx-get="/lancamentos/{{ lanc.id }}/edit"
+      hx-target="#lancamento-{{ lanc.id }}"
+      hx-swap="outerHTML"
+    >
+      Editar
+    </button>
+    <button
+      type="button"
+      class="outline secondary"
+      style="padding: 0.25rem 0.5rem; font-size: 0.8rem; margin: 0; width: auto;"
+      hx-delete="/lancamentos/{{ lanc.id }}"
+      hx-target="#lancamento-{{ lanc.id }}"
+      hx-swap="outerHTML"
+      hx-confirm="Excluir o lançamento '{{ lanc.descricao }}'?"
+    >
+      Excluir
+    </button>
+  </td>
+</tr>
