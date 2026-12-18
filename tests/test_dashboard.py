@@ -6,9 +6,11 @@ from sqlmodel import Session
 
 from app.models import (
     Categoria,
+    ClassificacaoGasto,
+    ItemOrcamento,
     Lancamento,
     ModoPagamento,
-    ProjecaoCategoria,
+    ProjecaoItem,
     ProjecaoMensal,
     TipoLancamento,
 )
@@ -22,37 +24,56 @@ def test_dashboard_vazio(client: TestClient) -> None:
 
 
 def test_dashboard_com_dados(client: TestClient, session: Session) -> None:
-    cat = Categoria(nome="Moradia & Contas", icone="home", cor="#0072B2")
+    cat_entradas = Categoria(nome="Entradas", icone="wallet", cor="#009E73")
+    cat_moradia = Categoria(nome="Moradia & Contas", icone="home", cor="#0072B2")
     modo = ModoPagamento(nome="PIX")
-    projecao = ProjecaoMensal(
-        mes_referencia="2026-12",
-        entradas_previstas=Decimal("10000.00"),
-    )
-    session.add_all([cat, modo, projecao])
+    projecao = ProjecaoMensal(mes_referencia="2026-12")
+    session.add_all([cat_entradas, cat_moradia, modo, projecao])
     session.flush()
 
-    session.add(
-        ProjecaoCategoria(
-            projecao_id=projecao.id,
-            categoria_id=cat.id,
-            valor_projetado=Decimal("2000.00"),
-        )
+    item_renda = ItemOrcamento(
+        nome="Renda Mensal",
+        categoria_id=cat_entradas.id,
+        tipo=TipoLancamento.ENTRADA,
+        classificacao=ClassificacaoGasto.FIXO,
     )
+    item_condominio = ItemOrcamento(
+        nome="Condomínio",
+        categoria_id=cat_moradia.id,
+        tipo=TipoLancamento.SAIDA,
+        classificacao=ClassificacaoGasto.FIXO,
+    )
+    session.add_all([item_renda, item_condominio])
+    session.flush()
+
     session.add_all(
         [
+            ProjecaoItem(
+                projecao_id=projecao.id,
+                item_id=item_renda.id,
+                valor_mensal=Decimal("10000.00"),
+            ),
+            ProjecaoItem(
+                projecao_id=projecao.id,
+                item_id=item_condominio.id,
+                valor_mensal=Decimal("2000.00"),
+            ),
             Lancamento(
                 data=date(2026, 12, 5),
                 descricao="Recebimento",
                 valor=Decimal("10000.00"),
                 tipo=TipoLancamento.ENTRADA,
+                item_id=item_renda.id,
+                categoria_id=cat_entradas.id,
                 modo_pagamento_id=modo.id,
             ),
             Lancamento(
                 data=date(2026, 12, 10),
-                descricao="Condomínio",
+                descricao="Condomínio dez/26",
                 valor=Decimal("1000.00"),
                 tipo=TipoLancamento.SAIDA,
-                categoria_id=cat.id,
+                item_id=item_condominio.id,
+                categoria_id=cat_moradia.id,
                 modo_pagamento_id=modo.id,
             ),
         ]
@@ -66,4 +87,5 @@ def test_dashboard_com_dados(client: TestClient, session: Session) -> None:
     )
     assert "1.000,00" in response.text
     assert "2.000,00" in response.text
-    assert "50,0%" in response.text
+    assert "50,0%" in response.text  # 1000 / 2000 (Saídas)
+    assert "20,0%" in response.text  # 2000 / 10000 (Gastos Fixos)

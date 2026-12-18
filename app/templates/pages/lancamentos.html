@@ -3,17 +3,106 @@
 {% block title %}{{ app_name }} — Lançamentos{% endblock %}
 
 {% block content %}
+<style>
+  @media (max-width: 768px) {
+    .tabela-lancamentos .hide-mobile {
+      display: none !important;
+    }
+
+    .tabela-lancamentos th,
+    .tabela-lancamentos td {
+      padding: 0.6rem 0.35rem !important;
+      font-size: 0.85rem;
+    }
+
+    .tabela-lancamentos .col-pagamento {
+      white-space: normal !important;
+    }
+  }
+</style>
+
 <section class="page-header">
   <div>
     <h2>Lançamentos</h2>
     <p class="subtitle">Registre e consulte todas as suas entradas e saídas.</p>
   </div>
+  <div class="month-selector">
+    <select aria-label="Selecionar mês">
+      <option selected>{{ mes_referencia }}</option>
+    </select>
+  </div>
+</section>
+
+<section class="cards-grid">
+  <div class="summary-card card-green">
+    <div class="card-body">
+      <span class="card-title">Entradas</span>
+      <strong class="card-amount text-green">R$ {{ total_entradas | brl }}</strong>
+    </div>
+  </div>
+  <div class="summary-card card-orange">
+    <div class="card-body">
+      <span class="card-title">Saídas</span>
+      <strong class="card-amount">R$ {{ total_saidas | brl }}</strong>
+    </div>
+  </div>
+  <div class="summary-card card-green">
+    <div class="card-body">
+      <span class="card-title">Saldo do Mês</span>
+      <strong class="card-amount text-green">R$ {{ saldo | brl }}</strong>
+    </div>
+  </div>
 </section>
 
 <section class="panel">
-  <h3>Em construção (Sprint 3)</h3>
-  <p class="subtitle" style="margin-top: 0.5rem;">
-    Aqui ficará o formulário de novo lançamento e a tabela com filtros por mês, categoria e modo de pagamento.
-  </p>
+  <div class="panel-header">
+    <h3>Movimentações de {{ mes_referencia }}</h3>
+    <span class="subtitle">{{ lancamentos | length }} registro(s)</span>
+  </div>
+
+  {% if lancamentos %}
+  <div style="overflow-x: auto;">
+    <table class="tabela-lancamentos" style="width: 100%; border-collapse: collapse;">
+      <thead>
+        <tr style="text-align: left; border-bottom: 1px solid #e2e8f0; color: #64748b; font-size: 0.9rem;">
+          <th style="padding: 0.75rem 0.5rem;">Data</th>
+          <th style="padding: 0.75rem 0.5rem;">Item</th>
+          <th class="hide-mobile" style="padding: 0.75rem 0.5rem;">Categoria</th>
+          <th class="hide-mobile" style="padding: 0.75rem 0.5rem;">Descrição</th>
+          <th class="col-pagamento" style="padding: 0.75rem 0.5rem;">Pagamento</th>
+          <th style="padding: 0.75rem 0.5rem; text-align: right;">Valor</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for lanc in lancamentos %}
+        <tr style="border-bottom: 1px solid #f1f5f9;">
+          <td style="padding: 0.75rem 0.5rem; white-space: nowrap;">
+            {{ lanc.data.strftime("%d/%m/%Y") }}
+          </td>
+          <td style="padding: 0.75rem 0.5rem; font-weight: 500;">
+            {{ lanc.item.nome if lanc.item else "—" }}
+          </td>
+          <td class="hide-mobile" style="padding: 0.75rem 0.5rem;">
+            {{ lanc.categoria.nome if lanc.categoria else "—" }}
+          </td>
+          <td class="hide-mobile" style="padding: 0.75rem 0.5rem; color: #475569;">
+            {{ lanc.descricao }}
+          </td>
+          <td class="col-pagamento" style="padding: 0.75rem 0.5rem; white-space: nowrap;">
+            {{ lanc.modo_pagamento.nome if lanc.modo_pagamento else "—" }}
+          </td>
+          <td
+            style="padding: 0.75rem 0.5rem; text-align: right; font-weight: 600; white-space: nowrap; {% if lanc.tipo.value == 'entrada' %}color: #009E73;{% else %}color: #D55E00;{% endif %}"
+          >
+            {% if lanc.tipo.value == "entrada" %}+{% else %}-{% endif %} R$ {{ lanc.valor | brl }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="subtitle">Nenhum lançamento registrado em {{ mes_referencia }}.</p>
+  {% endif %}
 </section>
 {% endblock %}

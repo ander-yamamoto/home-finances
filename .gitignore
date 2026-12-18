@@ -12,6 +12,7 @@ __pycache__/
 .eggs/
 dist/
 build/
+*.pyc
 
 # Arquivos de configuração local
 .env
