@@ -8,18 +8,9 @@
     <h2>Resumo Financeiro</h2>
     <p class="subtitle">Acompanhe como seus lançamentos estão consumindo sua projeção.</p>
   </div>
-  <div class="month-selector">
-    <form method="get" action="/" style="margin: 0;">
-      <input
-        type="month"
-        name="mes"
-        value="{{ resumo.mes_referencia }}"
-        aria-label="Selecionar mês"
-        onchange="this.form.submit()"
-        style="margin: 0; padding: 0.45rem 0.65rem;"
-      >
-    </form>
-  </div>
+    {% with seletor_action='/', seletor_mes=resumo.mes_referencia %}
+      {% include "partials/seletor_mes.html" %}
+    {% endwith %}
 </section>
 
 {# Cálculo do percentual consumido para os donut charts #}

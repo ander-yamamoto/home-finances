@@ -159,6 +159,7 @@ def dashboard(
         "pages/dashboard.html",
         {
             "active_page": "dashboard",
+            "mes_referencia": mes,  # <- adicione isso (já existe em resumo, mas padroniza no base.html)
             "resumo": resumo,
             "categorias": categorias_resumo,
         },
@@ -746,7 +747,8 @@ def obter_lancamento_row(
 
 
 @app.get("/configuracoes", response_class=HTMLResponse)
-def configuracoes(request: Request, session: SessionDep):
+def configuracoes(request: Request, session: SessionDep, mes: str | None = None):
+    mes_ref, _, _, _, _ = _parse_mes(mes or "2026-12")
     categorias = session.exec(select(Categoria).order_by(Categoria.nome)).all()
     modos_pagamento = session.exec(
         select(ModoPagamento).order_by(ModoPagamento.nome)
@@ -761,6 +763,7 @@ def configuracoes(request: Request, session: SessionDep):
         "pages/configuracoes.html",
         {
             "active_page": "configuracoes",
+            "mes_referencia": mes_ref,
             "categorias": categorias,
             "modos_pagamento": modos_pagamento,
             "itens_orcamento": itens_orcamento,
