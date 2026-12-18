@@ -1,21 +1,4 @@
-services:
-  db:
-    image: postgres:16-alpine
-    container_name: home-finances-db
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-financas}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB:-home_finances}
-    volumes:
-      - ./pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-financas} -d ${POSTGRES_DB:-home_finances}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  web:
+web:
     image: ghcr.io/ander-yamamoto/home-finances:latest
     container_name: home-finances
     restart: unless-stopped
@@ -28,7 +11,7 @@ services:
       - ENVIRONMENT=production
       - DATABASE_URL=postgresql+psycopg://${POSTGRES_USER:-financas}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-home_finances}
     command: >
-      sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+      sh -c "uv run --no-dev alembic upgrade head && uv run --no-dev uvicorn app.main:app --host 0.0.0.0 --port 8000"
     labels:
       - "com.centurylinklabs.watchtower.enable=true"
     healthcheck:
@@ -36,15 +19,3 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-
-  watchtower:
-    image: containrrr/watchtower:latest
-    container_name: watchtower-financas
-    restart: unless-stopped
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - /root/.docker/config.json:/config.json:ro
-    environment:
-      - WATCHTOWER_POLL_INTERVAL=60
-      - WATCHTOWER_LABEL_ENABLE=true
-      - WATCHTOWER_CLEANUP=true
