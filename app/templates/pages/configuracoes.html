@@ -11,9 +11,122 @@
 </section>
 
 <section class="panel">
-  <h3>Em construção (Sprint 3)</h3>
-  <p class="subtitle" style="margin-top: 0.5rem;">
-    Aqui você poderá adicionar, editar e desativar <strong>categorias</strong> e <strong>modos de pagamento</strong>.
-  </p>
+  <div class="panel-header">
+    <h3>Categorias</h3>
+    <span class="subtitle">Cor, nome e status</span>
+  </div>
+
+  <form
+    hx-post="/configuracoes/categorias"
+    hx-target="#lista-categorias"
+    hx-swap="beforeend"
+    hx-on::after-request="if(event.detail.successful) this.reset()"
+    style="display: grid; grid-template-columns: auto 1fr auto; gap: 0.5rem; align-items: center; margin-bottom: 1rem;"
+  >
+    <input
+      type="color"
+      name="cor"
+      value="#0072B2"
+      aria-label="Cor da categoria"
+      style="margin: 0; padding: 0; width: 38px; height: 38px; border: none; background: transparent; cursor: pointer;"
+    >
+    <input
+      type="text"
+      name="nome"
+      placeholder="Nova categoria..."
+      required
+      style="margin: 0;"
+    >
+    <button type="submit" style="margin: 0; width: auto;">Adicionar</button>
+  </form>
+
+  <div id="lista-categorias">
+    {% for cat in categorias %}
+      {% include "partials/categoria_row.html" %}
+    {% else %}
+      <p class="subtitle">Nenhuma categoria cadastrada.</p>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-header">
+    <h3>Modos de Pagamento</h3>
+    <span class="subtitle">PIX, cartões, dinheiro, etc.</span>
+  </div>
+
+  <form
+    hx-post="/configuracoes/modos"
+    hx-target="#lista-modos"
+    hx-swap="beforeend"
+    hx-on::after-request="if(event.detail.successful) this.reset()"
+    style="display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; align-items: center; margin-bottom: 1rem;"
+  >
+    <input
+      type="text"
+      name="nome"
+      placeholder="Novo modo de pagamento..."
+      required
+      style="margin: 0;"
+    >
+    <button type="submit" style="margin: 0; width: auto;">Adicionar</button>
+  </form>
+
+  <div id="lista-modos">
+    {% for modo in modos_pagamento %}
+      {% include "partials/modo_pagamento_row.html" %}
+    {% else %}
+      <p class="subtitle">Nenhum modo de pagamento cadastrado.</p>
+    {% endfor %}
+  </div>
+</section>
+<section class="panel">
+  <div class="panel-header">
+    <h3>Itens de Orçamento</h3>
+    <span class="subtitle">Itens usados em Lançamentos e Projeções</span>
+  </div>
+
+  <form
+    hx-post="/configuracoes/itens"
+    hx-target="#lista-itens-orcamento"
+    hx-swap="beforeend"
+    hx-on::after-request="if(event.detail.successful) this.reset()"
+    style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.5rem; align-items: center; margin-bottom: 1rem;"
+  >
+    <input
+      type="text"
+      name="nome"
+      placeholder="Novo item..."
+      required
+      style="margin: 0;"
+    >
+    <select name="categoria_id" required style="margin: 0;">
+      <option value="" disabled selected>Categoria...</option>
+      {% for cat in categorias %}
+      <option value="{{ cat.id }}">{{ cat.nome }}</option>
+      {% endfor %}
+    </select>
+    <select name="tipo" required style="margin: 0;">
+      <option value="saida" selected>Saída</option>
+      <option value="entrada">Entrada</option>
+    </select>
+    <select name="classificacao" required style="margin: 0;">
+      <option value="fixo" selected>Fixo</option>
+      <option value="variavel">Variável</option>
+    </select>
+    <label style="margin: 0; font-size: 0.85rem; display: flex; align-items: center; gap: 0.35rem; white-space: nowrap;">
+      <input type="checkbox" name="is_anual" value="true" style="margin: 0;">
+      Anual (1/12)
+    </label>
+    <button type="submit" style="margin: 0; width: auto;">Adicionar</button>
+  </form>
+
+  <div id="lista-itens-orcamento">
+    {% for item in itens_orcamento %}
+      {% include "partials/item_orcamento_row.html" %}
+    {% else %}
+      <p class="subtitle">Nenhum item de orçamento cadastrado.</p>
+    {% endfor %}
+  </div>
 </section>
 {% endblock %}

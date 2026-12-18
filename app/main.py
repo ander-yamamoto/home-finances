@@ -189,6 +189,22 @@ def projecoes(
     )
 
     entradas_previstas = Decimal("0.00")
+    itens_entradas: list[dict] = []
+
+    for proj_item, item_orc in itens_proj:
+        if item_orc.tipo == TipoLancamento.ENTRADA:
+            entradas_previstas += proj_item.valor_mensal
+            itens_entradas.append(
+                {
+                    "id": proj_item.id,
+                    "nome": item_orc.nome,
+                    "classificacao": item_orc.classificacao.value,
+                    "is_anual": item_orc.is_anual,
+                    "valor_anual": proj_item.valor_anual,
+                    "valor_mensal": proj_item.valor_mensal,
+                }
+            )
+            continue
     total_projetado = Decimal("0.00")
     total_provisoes = Decimal("0.00")
     itens_por_categoria: dict[int, list[dict]] = {}
@@ -255,7 +271,8 @@ def projecoes(
         "total_provisoes": total_provisoes,
         "saldo_projetado": entradas_previstas - total_projetado,
         "categorias": categorias_agrupadas,
-        "itens_orcamento": itens_orcamento,  # <--- NOVO
+        "itens_entradas": itens_entradas,
+        "itens_orcamento": itens_orcamento,
     }
     return templates.TemplateResponse(request, "pages/projecoes.html", context)
 
@@ -442,10 +459,12 @@ def criar_projecao_item(
         f"R$ {format_brl(resumo['total_categoria'])}</strong>"
     )
     # Envolve o item em um container OOB para anexar na categoria correta
-    item_oob_html = (
-        f'<div id="projecao-cat-itens-{item_orc.categoria_id}" hx-swap-oob="beforeend">'
-        f"{row_html}</div>"
+    container_id = (
+        "projecao-entradas-itens"
+        if item_orc.tipo == TipoLancamento.ENTRADA
+        else f"projecao-cat-itens-{item_orc.categoria_id}"
     )
+    item_oob_html = f'<div id="{container_id}" hx-swap-oob="beforeend">{row_html}</div>'
     return HTMLResponse(content=item_oob_html + cards_html + cat_total_html)
 
 
@@ -738,6 +757,11 @@ def configuracoes(request: Request, session: SessionDep):
     modos_pagamento = session.exec(
         select(ModoPagamento).order_by(ModoPagamento.nome)
     ).all()
+    itens_orcamento = session.exec(
+        select(ItemOrcamento)
+        .options(joinedload(ItemOrcamento.categoria))
+        .order_by(ItemOrcamento.nome)
+    ).all()
     return templates.TemplateResponse(
         request,
         "pages/configuracoes.html",
@@ -745,8 +769,253 @@ def configuracoes(request: Request, session: SessionDep):
             "active_page": "configuracoes",
             "categorias": categorias,
             "modos_pagamento": modos_pagamento,
+            "itens_orcamento": itens_orcamento,
         },
     )
+
+
+# --- CRUD HTMX: Itens de Orçamento ---
+
+
+@app.post("/configuracoes/itens", response_class=HTMLResponse)
+def criar_item_orcamento(
+    request: Request,
+    session: SessionDep,
+    nome: Annotated[str, Form()],
+    categoria_id: Annotated[int, Form()],
+    tipo: Annotated[TipoLancamento, Form()],
+    classificacao: Annotated[ClassificacaoGasto, Form()],
+    is_anual: Annotated[bool, Form()] = False,
+):
+    novo = ItemOrcamento(
+        nome=nome.strip(),
+        categoria_id=categoria_id,
+        tipo=tipo,
+        classificacao=classificacao,
+        is_anual=is_anual,
+        ativo=True,
+    )
+    session.add(novo)
+    session.commit()
+
+    item_completo = session.exec(
+        select(ItemOrcamento)
+        .options(joinedload(ItemOrcamento.categoria))
+        .where(ItemOrcamento.id == novo.id)
+    ).first()
+    return templates.TemplateResponse(
+        request, "partials/item_orcamento_row.html", {"item": item_completo}
+    )
+
+
+@app.get("/configuracoes/itens/{item_id}", response_class=HTMLResponse)
+def obter_item_orcamento_row(request: Request, session: SessionDep, item_id: int):
+    item = session.exec(
+        select(ItemOrcamento)
+        .options(joinedload(ItemOrcamento.categoria))
+        .where(ItemOrcamento.id == item_id)
+    ).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Item não encontrado")
+    return templates.TemplateResponse(
+        request, "partials/item_orcamento_row.html", {"item": item}
+    )
+
+
+@app.get("/configuracoes/itens/{item_id}/edit", response_class=HTMLResponse)
+def editar_item_orcamento_form(request: Request, session: SessionDep, item_id: int):
+    item = session.get(ItemOrcamento, item_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Item não encontrado")
+    categorias = session.exec(select(Categoria).order_by(Categoria.nome)).all()
+    return templates.TemplateResponse(
+        request,
+        "partials/item_orcamento_edit_row.html",
+        {"item": item, "categorias": categorias},
+    )
+
+
+@app.put("/configuracoes/itens/{item_id}", response_class=HTMLResponse)
+def atualizar_item_orcamento(
+    request: Request,
+    session: SessionDep,
+    item_id: int,
+    nome: Annotated[str, Form()],
+    categoria_id: Annotated[int, Form()],
+    tipo: Annotated[TipoLancamento, Form()],
+    classificacao: Annotated[ClassificacaoGasto, Form()],
+    is_anual: Annotated[bool, Form()] = False,
+    ativo: Annotated[bool, Form()] = False,
+):
+    item = session.get(ItemOrcamento, item_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Item não encontrado")
+
+    item.nome = nome.strip()
+    item.categoria_id = categoria_id
+    item.tipo = tipo
+    item.classificacao = classificacao
+    item.is_anual = is_anual
+    item.ativo = ativo
+    session.add(item)
+    session.commit()
+
+    item_completo = session.exec(
+        select(ItemOrcamento)
+        .options(joinedload(ItemOrcamento.categoria))
+        .where(ItemOrcamento.id == item.id)
+    ).first()
+    return templates.TemplateResponse(
+        request, "partials/item_orcamento_row.html", {"item": item_completo}
+    )
+
+
+@app.delete("/configuracoes/itens/{item_id}", response_class=HTMLResponse)
+def excluir_item_orcamento(session: SessionDep, item_id: int):
+    item = session.get(ItemOrcamento, item_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Item não encontrado")
+    session.delete(item)
+    session.commit()
+    return HTMLResponse(content="")
+
+
+@app.post("/configuracoes/categorias", response_class=HTMLResponse)
+def criar_categoria(
+    request: Request,
+    session: SessionDep,
+    nome: Annotated[str, Form()],
+    cor: Annotated[str, Form()] = "#0072B2",
+):
+    nova = Categoria(nome=nome.strip(), icone="tag", cor=cor, ativa=True)
+    session.add(nova)
+    session.commit()
+    session.refresh(nova)
+    return templates.TemplateResponse(
+        request, "partials/categoria_row.html", {"cat": nova}
+    )
+
+
+@app.get("/configuracoes/categorias/{cat_id}", response_class=HTMLResponse)
+def obter_categoria_row(request: Request, session: SessionDep, cat_id: int):
+    cat = session.get(Categoria, cat_id)
+    if not cat:
+        raise HTTPException(status_code=404, detail="Categoria não encontrada")
+    return templates.TemplateResponse(
+        request, "partials/categoria_row.html", {"cat": cat}
+    )
+
+
+@app.get("/configuracoes/categorias/{cat_id}/edit", response_class=HTMLResponse)
+def editar_categoria_form(request: Request, session: SessionDep, cat_id: int):
+    cat = session.get(Categoria, cat_id)
+    if not cat:
+        raise HTTPException(status_code=404, detail="Categoria não encontrada")
+    return templates.TemplateResponse(
+        request, "partials/categoria_edit_row.html", {"cat": cat}
+    )
+
+
+@app.put("/configuracoes/categorias/{cat_id}", response_class=HTMLResponse)
+def atualizar_categoria(
+    request: Request,
+    session: SessionDep,
+    cat_id: int,
+    nome: Annotated[str, Form()],
+    cor: Annotated[str, Form()] = "#0072B2",
+    ativa: Annotated[bool, Form()] = False,
+):
+    cat = session.get(Categoria, cat_id)
+    if not cat:
+        raise HTTPException(status_code=404, detail="Categoria não encontrada")
+    cat.nome = nome.strip()
+    cat.cor = cor
+    cat.ativa = ativa
+    session.add(cat)
+    session.commit()
+    session.refresh(cat)
+    return templates.TemplateResponse(
+        request, "partials/categoria_row.html", {"cat": cat}
+    )
+
+
+@app.delete("/configuracoes/categorias/{cat_id}", response_class=HTMLResponse)
+def excluir_categoria(session: SessionDep, cat_id: int):
+    cat = session.get(Categoria, cat_id)
+    if not cat:
+        raise HTTPException(status_code=404, detail="Categoria não encontrada")
+    session.delete(cat)
+    session.commit()
+    return HTMLResponse(content="")
+
+
+# --- CRUD HTMX: Modos de Pagamento ---
+
+
+@app.post("/configuracoes/modos", response_class=HTMLResponse)
+def criar_modo_pagamento(
+    request: Request,
+    session: SessionDep,
+    nome: Annotated[str, Form()],
+):
+    novo = ModoPagamento(nome=nome.strip(), ativo=True)
+    session.add(novo)
+    session.commit()
+    session.refresh(novo)
+    return templates.TemplateResponse(
+        request, "partials/modo_pagamento_row.html", {"modo": novo}
+    )
+
+
+@app.get("/configuracoes/modos/{modo_id}", response_class=HTMLResponse)
+def obter_modo_pagamento_row(request: Request, session: SessionDep, modo_id: int):
+    modo = session.get(ModoPagamento, modo_id)
+    if not modo:
+        raise HTTPException(status_code=404, detail="Modo de pagamento não encontrado")
+    return templates.TemplateResponse(
+        request, "partials/modo_pagamento_row.html", {"modo": modo}
+    )
+
+
+@app.get("/configuracoes/modos/{modo_id}/edit", response_class=HTMLResponse)
+def editar_modo_pagamento_form(request: Request, session: SessionDep, modo_id: int):
+    modo = session.get(ModoPagamento, modo_id)
+    if not modo:
+        raise HTTPException(status_code=404, detail="Modo de pagamento não encontrado")
+    return templates.TemplateResponse(
+        request, "partials/modo_pagamento_edit_row.html", {"modo": modo}
+    )
+
+
+@app.put("/configuracoes/modos/{modo_id}", response_class=HTMLResponse)
+def atualizar_modo_pagamento(
+    request: Request,
+    session: SessionDep,
+    modo_id: int,
+    nome: Annotated[str, Form()],
+    ativo: Annotated[bool, Form()] = False,
+):
+    modo = session.get(ModoPagamento, modo_id)
+    if not modo:
+        raise HTTPException(status_code=404, detail="Modo de pagamento não encontrado")
+    modo.nome = nome.strip()
+    modo.ativo = ativo
+    session.add(modo)
+    session.commit()
+    session.refresh(modo)
+    return templates.TemplateResponse(
+        request, "partials/modo_pagamento_row.html", {"modo": modo}
+    )
+
+
+@app.delete("/configuracoes/modos/{modo_id}", response_class=HTMLResponse)
+def excluir_modo_pagamento(session: SessionDep, modo_id: int):
+    modo = session.get(ModoPagamento, modo_id)
+    if not modo:
+        raise HTTPException(status_code=404, detail="Modo de pagamento não encontrado")
+    session.delete(modo)
+    session.commit()
+    return HTMLResponse(content="")
 
 
 @app.get("/health")
