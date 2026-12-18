@@ -1,6 +1,7 @@
 from datetime import date
 from decimal import Decimal
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
@@ -12,6 +13,30 @@ from app.models import (
     ModoPagamento,
     TipoLancamento,
 )
+
+
+@pytest.mark.parametrize("rota", ["/", "/projecoes", "/lancamentos"])
+@pytest.mark.parametrize(
+    "mes_invalido",
+    [
+        "invalido",
+        "2026-13",  # mês fora do intervalo 1-12
+        "2026-00",  # mês zero
+        "2026",  # sem separador/mês
+        "",  # string vazia
+    ],
+)
+def test_mes_invalido_faz_fallback_para_mes_atual(
+    client: TestClient,
+    rota: str,
+    mes_invalido: str,
+) -> None:
+    mes_atual = f"{date.today().year:04d}-{date.today().month:02d}"
+
+    resp = client.get(f"{rota}?mes={mes_invalido}")
+
+    assert resp.status_code == 200
+    assert f'value="{mes_atual}"' in resp.text
 
 
 def _setup_base_data(session: Session) -> dict:
