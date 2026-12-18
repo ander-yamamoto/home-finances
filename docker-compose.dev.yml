@@ -1,0 +1,12 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: home-finances-db-dev
+    environment:
+      POSTGRES_USER: financas
+      POSTGRES_PASSWORD: financas
+      POSTGRES_DB: home_finances
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./pgdata-dev:/var/lib/postgresql/data:Z

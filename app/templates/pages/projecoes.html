@@ -8,12 +8,76 @@
     <h2>Projeção de Gastos</h2>
     <p class="subtitle">Defina suas entradas estimadas e o teto de gasto mensal por categoria.</p>
   </div>
+  <div class="month-selector">
+    <select aria-label="Selecionar mês">
+      <option selected>{{ mes_referencia }}</option>
+    </select>
+  </div>
+</section>
+
+<section class="cards-grid">
+  <div class="summary-card card-green">
+    <div class="card-body">
+      <span class="card-title">Entradas Previstas</span>
+      <strong class="card-amount text-green">R$ {{ entradas_previstas | brl }}</strong>
+    </div>
+  </div>
+  <div class="summary-card card-orange">
+    <div class="card-body">
+      <span class="card-title">Total Projetado</span>
+      <strong class="card-amount">R$ {{ total_projetado | brl }}</strong>
+    </div>
+  </div>
+  <div class="summary-card card-orange">
+    <div class="card-body">
+      <span class="card-title">Provisão Anual (1/12)</span>
+      <strong class="card-amount">R$ {{ total_provisoes | brl }}</strong>
+    </div>
+  </div>
+  <div class="summary-card card-green">
+    <div class="card-body">
+      <span class="card-title">Saldo Projetado</span>
+      <strong class="card-amount text-green">R$ {{ saldo_projetado | brl }}</strong>
+    </div>
+  </div>
 </section>
 
 <section class="panel">
-  <h3>Em construção (Sprint 3)</h3>
-  <p class="subtitle" style="margin-top: 0.5rem;">
-    Aqui você poderá configurar a <strong>entrada estimada mês a mês</strong> e editar o valor projetado para cada categoria (incluindo provisão anual 1/12).
-  </p>
+  <div class="panel-header">
+    <h3>Teto por Categoria</h3>
+    <span class="subtitle">Clique em uma categoria para ver os itens</span>
+  </div>
+
+  <div class="categorias-lista">
+    {% for cat in categorias %}
+    <details style="border-bottom: 1px solid #f1f5f9; padding: 0.5rem 0;">
+      <summary style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; padding: 0.5rem 0; font-weight: 600;">
+        <span>{{ cat.nome }}</span>
+        <span class="val-proj">R$ {{ cat.total | brl }}</span>
+      </summary>
+
+      <div style="padding: 0.25rem 0 0.5rem 1.25rem;">
+        {% for item in cat.itens %}
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.35rem 0; font-size: 0.95rem;">
+          <div>
+            <span>{{ item.nome }}</span>
+            <span class="pct-badge normal" style="margin-left: 0.4rem; font-size: 0.75rem;">
+              {{ item.classificacao | capitalize }}
+            </span>
+            {% if item.is_anual %}
+            <span class="pct-badge normal" style="margin-left: 0.25rem; font-size: 0.75rem;">
+              1/12 (R$ {{ item.valor_anual | brl }}/ano)
+            </span>
+            {% endif %}
+          </div>
+          <span>R$ {{ item.valor_mensal | brl }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </details>
+    {% else %}
+    <p class="subtitle">Nenhuma categoria cadastrada para este mês.</p>
+    {% endfor %}
+  </div>
 </section>
 {% endblock %}

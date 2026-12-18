@@ -12,6 +12,7 @@ __pycache__/
 .eggs/
 dist/
 build/
+*.pyc
 
 # Arquivos de configuração local
 .env
@@ -39,3 +40,6 @@ Thumbs.db
 
 # Logs
 *.log
+
+# banco de dados
+pgdata-dev/
