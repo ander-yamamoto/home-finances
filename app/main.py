@@ -61,13 +61,100 @@ def _parse_mes(mes: str) -> tuple[str, int, int, date, date]:
     return mes, ano, mes_num, data_inicio, data_fim
 
 
+def _calcular_serie_balanco(
+    session: SessionDep, data_inicio: date, data_fim: date
+) -> dict:
+    """Retorna os totais acumulados e a série mensal acumulada entre data_inicio (inclusive) e data_fim (exclusive)."""
+    lancamentos = session.exec(
+        select(Lancamento).where(
+            Lancamento.data >= data_inicio,
+            Lancamento.data < data_fim,
+        )
+    ).all()
+
+    # Monta a lista de meses (YYYY-MM) no intervalo
+    meses: list[str] = []
+    ano_cur, mes_cur = data_inicio.year, data_inicio.month
+    while (ano_cur, mes_cur) < (data_fim.year, data_fim.month):
+        meses.append(f"{ano_cur:04d}-{mes_cur:02d}")
+        if mes_cur == 12:
+            ano_cur += 1
+            mes_cur = 1
+        else:
+            mes_cur += 1
+
+    rec_mes: dict[str, Decimal] = {m: Decimal("0.00") for m in meses}
+    desp_mes: dict[str, Decimal] = {m: Decimal("0.00") for m in meses}
+
+    for lanc in lancamentos:
+        chave = f"{lanc.data.year:04d}-{lanc.data.month:02d}"
+        if chave in rec_mes:
+            if lanc.tipo == TipoLancamento.ENTRADA:
+                rec_mes[chave] += lanc.valor
+            else:
+                desp_mes[chave] += lanc.valor
+
+    nomes_meses = [
+        "jan",
+        "fev",
+        "mar",
+        "abr",
+        "mai",
+        "jun",
+        "jul",
+        "ago",
+        "set",
+        "out",
+        "nov",
+        "dez",
+    ]
+    serie = []
+    rec_acum = Decimal("0.00")
+    desp_acum = Decimal("0.00")
+
+    for m in meses:
+        rec_acum += rec_mes[m]
+        desp_acum += desp_mes[m]
+        _, mes_num = map(int, m.split("-"))
+        serie.append(
+            {
+                "mes": m,
+                "label": nomes_meses[mes_num - 1],
+                "rec_acum": float(rec_acum),
+                "desp_acum": float(desp_acum),
+            }
+        )
+
+    max_val = max((max(p["rec_acum"], p["desp_acum"]) for p in serie), default=0.0)
+    return {
+        "total_receitas": rec_acum,
+        "total_despesas": desp_acum,
+        "saldo": rec_acum - desp_acum,
+        "serie": serie,
+        "max_val": max_val if max_val > 0 else 1.0,
+    }
+
+
 @app.get("/", response_class=HTMLResponse)
 def dashboard(
     request: Request,
     session: SessionDep,
     mes: str = "2026-12",
 ):
-    mes, _, _, data_inicio, data_fim = _parse_mes(mes)
+    mes, ano, mes_num, data_inicio, data_fim = _parse_mes(mes)
+
+    # 1. Balanço do ano atual (jan até o mês selecionado)
+    inicio_ano = date(ano, 1, 1)
+    balanco_ano = _calcular_serie_balanco(session, inicio_ano, data_fim)
+
+    # 2. Balanço dos últimos 12 meses (terminando no mês selecionado)
+    if mes_num == 12:
+        inicio_12m = date(ano, 1, 1)
+    else:
+        inicio_12m = date(ano - 1, mes_num + 1, 1)
+
+    balanco_12m = _calcular_serie_balanco(session, inicio_12m, data_fim)
+
     projecao = session.exec(
         select(ProjecaoMensal).where(ProjecaoMensal.mes_referencia == mes)
     ).first()
@@ -159,9 +246,11 @@ def dashboard(
         "pages/dashboard.html",
         {
             "active_page": "dashboard",
-            "mes_referencia": mes,  # <- adicione isso (já existe em resumo, mas padroniza no base.html)
+            "mes_referencia": mes,
             "resumo": resumo,
             "categorias": categorias_resumo,
+            "balanco_ano": balanco_ano,
+            "balanco_12m": balanco_12m,
         },
     )
 

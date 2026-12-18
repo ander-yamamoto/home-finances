@@ -1,20 +1,20 @@
 <form
   id="item-orc-{{ item.id }}"
+  class="item-orc-edit"
   hx-put="/configuracoes/itens/{{ item.id }}"
   hx-target="#item-orc-{{ item.id }}"
   hx-swap="outerHTML"
-  style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.5rem; align-items: center; padding: 0.6rem 0; border-bottom: 1px solid #e2e8f0; margin: 0;"
 >
   <input
     type="text"
     name="nome"
     value="{{ item.nome }}"
+    placeholder="Nome do item"
     required
     autofocus
-    style="margin: 0; padding: 0.25rem 0.5rem; font-size: 0.85rem;"
   >
 
-  <select name="categoria_id" required style="margin: 0; padding: 0.25rem 0.5rem; font-size: 0.85rem;">
+  <select name="categoria_id" required>
     {% for cat in categorias %}
     <option value="{{ cat.id }}" {% if cat.id == item.categoria_id %}selected{% endif %}>
       {{ cat.nome }}
@@ -22,35 +22,32 @@
     {% endfor %}
   </select>
 
-  <select name="tipo" required style="margin: 0; padding: 0.25rem 0.5rem; font-size: 0.85rem;">
+  <select name="tipo" required>
     <option value="saida" {% if item.tipo.value == "saida" %}selected{% endif %}>Saída</option>
     <option value="entrada" {% if item.tipo.value == "entrada" %}selected{% endif %}>Entrada</option>
   </select>
 
-  <select name="classificacao" required style="margin: 0; padding: 0.25rem 0.5rem; font-size: 0.85rem;">
+  <select name="classificacao" required>
     <option value="fixo" {% if item.classificacao.value == "fixo" %}selected{% endif %}>Fixo</option>
     <option value="variavel" {% if item.classificacao.value == "variavel" %}selected{% endif %}>Variável</option>
   </select>
 
-  <div style="display: flex; align-items: center; gap: 0.65rem; font-size: 0.8rem;">
-    <label style="margin: 0; display: flex; align-items: center; gap: 0.25rem; white-space: nowrap;">
-      <input type="checkbox" name="is_anual" value="true" {% if item.is_anual %}checked{% endif %} style="margin: 0;">
+  <div class="item-orc-checks">
+    <label>
+      <input type="checkbox" name="is_anual" value="true" {% if item.is_anual %}checked{% endif %}>
       Anual
     </label>
-    <label style="margin: 0; display: flex; align-items: center; gap: 0.25rem; white-space: nowrap;">
-      <input type="checkbox" name="ativo" value="true" {% if item.ativo %}checked{% endif %} style="margin: 0;">
+    <label>
+      <input type="checkbox" name="ativo" value="true" {% if item.ativo %}checked{% endif %}>
       Ativo
     </label>
   </div>
 
-  <div style="display: flex; align-items: center; justify-content: flex-end; gap: 0.35rem;">
-    <button type="submit" style="padding: 0.25rem 0.55rem; font-size: 0.8rem; margin: 0; width: auto;">
-      Salvar
-    </button>
+  <div class="item-orc-actions">
+    <button type="submit" class="btn-save">Salvar</button>
     <button
       type="button"
-      class="outline secondary"
-      style="padding: 0.25rem 0.55rem; font-size: 0.8rem; margin: 0; width: auto;"
+      class="btn-cancel"
       hx-get="/configuracoes/itens/{{ item.id }}"
       hx-target="#item-orc-{{ item.id }}"
       hx-swap="outerHTML"
