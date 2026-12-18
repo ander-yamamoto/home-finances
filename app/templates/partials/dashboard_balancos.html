@@ -1,0 +1,212 @@
+<style>
+  .balancos-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .balanco-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 1.25rem;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .balanco-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .balanco-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .balanco-sub {
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+
+  .balanco-saldo {
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+
+  .balanco-saldo.positivo {
+    color: #046c4e;
+  }
+
+  .balanco-saldo.negativo {
+    color: var(--orange);
+  }
+
+  .balanco-legend {
+    display: flex;
+    gap: 1rem;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+
+  .balanco-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .balanco-chart-wrap {
+    width: 100%;
+    height: 125px;
+  }
+
+  .balanco-svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .balanco-axis-label {
+    font-size: 9px;
+    fill: #64748b;
+    text-anchor: middle;
+  }
+
+  .balanco-y-label {
+    font-size: 8.5px;
+    fill: #64748b;
+    text-anchor: end;
+    dominant-baseline: middle;
+  }
+
+  @media (max-width: 900px) {
+    .balancos-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+{% macro _fmt_k(val) -%}
+  {%- if val >= 1000 -%}
+    {{ (val / 1000) | round(1) | string | replace('.', ',') }}k
+  {%- else -%}
+    {{ val | round(0) | int }}
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro render_balanco_card(titulo, subtitulo, dados) %}
+  {% set n = dados.serie | length %}
+  {% set w = 380 %}
+  {% set h = 84 %}
+  {% set pad_left = 38 %}
+  {% set pad_right = 12 %}
+  {% set pad_y = 8 %}
+  {% set usable_w = w - pad_left - pad_right %}
+  {% set usable_h = h - 2 * pad_y %}
+
+  {% set ns = namespace(rec_pts=[], desp_pts=[]) %}
+  {% for p in dados.serie %}
+    {% set x = (pad_left + (loop.index0 / (n - 1)) * usable_w) if n > 1 else (pad_left + usable_w / 2) %}
+    {% set y_rec = pad_y + usable_h - (p.rec_acum / dados.max_val) * usable_h %}
+    {% set y_desp = pad_y + usable_h - (p.desp_acum / dados.max_val) * usable_h %}
+    {% set ns.rec_pts = ns.rec_pts + [(x | round(1)) ~ ',' ~ (y_rec | round(1))] %}
+    {% set ns.desp_pts = ns.desp_pts + [(x | round(1)) ~ ',' ~ (y_desp | round(1))] %}
+  {% endfor %}
+
+  <div class="balanco-card">
+    <div class="balanco-header">
+      <div>
+        <div class="balanco-title">{{ titulo }}</div>
+        <div class="balanco-sub">{{ subtitulo }}</div>
+      </div>
+      <div class="balanco-saldo {% if dados.saldo >= 0 %}positivo{% else %}negativo{% endif %}">
+        {% if dados.saldo >= 0 %}+{% endif %} R$ {{ dados.saldo | brl }}
+      </div>
+    </div>
+
+    <div class="balanco-legend">
+      <span class="balanco-legend-item">
+        <span class="legend-dot" style="background: var(--green);"></span>
+        Receitas: <strong>R$ {{ dados.total_receitas | brl }}</strong>
+      </span>
+      <span class="balanco-legend-item">
+        <span class="legend-dot" style="background: var(--orange);"></span>
+        Despesas: <strong>R$ {{ dados.total_despesas | brl }}</strong>
+      </span>
+    </div>
+
+    <div class="balanco-chart-wrap">
+      <svg viewBox="0 0 {{ w }} {{ h + 18 }}" class="balanco-svg" aria-label="{{ titulo }}">
+        <!-- Linhas guia horizontais -->
+        <line x1="{{ pad_left }}" y1="{{ pad_y }}" x2="{{ w - pad_right }}" y2="{{ pad_y }}" stroke="#f1f5f9" stroke-width="1"/>
+        <line x1="{{ pad_left }}" y1="{{ pad_y + usable_h / 2 }}" x2="{{ w - pad_right }}" y2="{{ pad_y + usable_h / 2 }}" stroke="#f1f5f9" stroke-width="1"/>
+        <line x1="{{ pad_left }}" y1="{{ h - pad_y }}" x2="{{ w - pad_right }}" y2="{{ h - pad_y }}" stroke="#e2e8f0" stroke-width="1"/>
+
+        <!-- Rótulos do eixo Y (topo, meio, base) -->
+        <text x="{{ pad_left - 6 }}" y="{{ pad_y }}" class="balanco-y-label">{{ _fmt_k(dados.max_val) }}</text>
+        <text x="{{ pad_left - 6 }}" y="{{ pad_y + usable_h / 2 }}" class="balanco-y-label">{{ _fmt_k(dados.max_val / 2) }}</text>
+        <text x="{{ pad_left - 6 }}" y="{{ h - pad_y }}" class="balanco-y-label">0</text>
+
+        {% if n > 1 %}
+          <!-- Área e linha de Receitas acumuladas -->
+          <polygon
+            points="{{ pad_left }},{{ h - pad_y }} {{ ns.rec_pts | join(' ') }} {{ w - pad_right }},{{ h - pad_y }}"
+            fill="rgba(0, 158, 115, 0.08)"
+          />
+          <polyline
+            fill="none"
+            stroke="#009E73"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            points="{{ ns.rec_pts | join(' ') }}"
+          />
+
+          <!-- Linha de Despesas acumuladas (tracejada sutil) -->
+          <polyline
+            fill="none"
+            stroke="#D55E00"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-dasharray="5 3"
+            points="{{ ns.desp_pts | join(' ') }}"
+          />
+        {% else %}
+          {% set p0 = dados.serie[0] %}
+          {% set cx = pad_left + usable_w / 2 %}
+          {% set y_rec = pad_y + usable_h - (p0.rec_acum / dados.max_val) * usable_h %}
+          {% set y_desp = pad_y + usable_h - (p0.desp_acum / dados.max_val) * usable_h %}
+          <circle cx="{{ cx | round(1) }}" cy="{{ y_rec | round(1) }}" r="4" fill="#009E73"/>
+          <circle cx="{{ cx | round(1) }}" cy="{{ y_desp | round(1) }}" r="4" fill="#D55E00"/>
+        {% endif %}
+
+        <!-- Rótulos dos meses no eixo X -->
+        {% for p in dados.serie %}
+          {% set x = (pad_left + (loop.index0 / (n - 1)) * usable_w) if n > 1 else (pad_left + usable_w / 2) %}
+          <text x="{{ x | round(1) }}" y="{{ h + 12 }}" class="balanco-axis-label">{{ p.label }}</text>
+        {% endfor %}
+      </svg>
+    </div>
+  </div>
+{% endmacro %}
+
+<section class="balancos-grid">
+  {{ render_balanco_card("Balanço do Ano", "Acumulado no ano até o mês selecionado", balanco_ano) }}
+  {{ render_balanco_card("Balanço de 12 Meses", "Acumulado dos últimos 12 meses", balanco_12m) }}
+</section>

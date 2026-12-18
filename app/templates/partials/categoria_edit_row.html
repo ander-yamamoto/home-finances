@@ -1,39 +1,37 @@
 <form
   id="categoria-{{ cat.id }}"
+  class="config-edit-row"
   hx-put="/configuracoes/categorias/{{ cat.id }}"
   hx-target="#categoria-{{ cat.id }}"
   hx-swap="outerHTML"
-  style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.45rem 0; border-bottom: 1px solid #e2e8f0; margin: 0; flex-wrap: wrap;"
 >
-  <div style="display: flex; align-items: center; gap: 0.5rem; flex: 1; min-width: 200px;">
+  <div class="config-edit-fields">
     <input
       type="color"
       name="cor"
       value="{{ cat.cor }}"
-      style="margin: 0; padding: 0; width: 32px; height: 32px; border: none; background: transparent; cursor: pointer;"
+      title="Cor da categoria"
+      aria-label="Cor da categoria"
     >
     <input
       type="text"
       name="nome"
       value="{{ cat.nome }}"
+      placeholder="Nome da categoria"
       required
       autofocus
-      style="margin: 0; padding: 0.25rem 0.5rem; font-size: 0.9rem; flex: 1;"
     >
-    <label style="margin: 0; font-size: 0.8rem; display: flex; align-items: center; gap: 0.25rem; white-space: nowrap;">
-      <input type="checkbox" name="ativa" value="true" {% if cat.ativa %}checked{% endif %} style="margin: 0;">
+    <label class="config-edit-check">
+      <input type="checkbox" name="ativa" value="true" {% if cat.ativa %}checked{% endif %}>
       Ativa
     </label>
   </div>
 
-  <div style="display: flex; align-items: center; gap: 0.35rem;">
-    <button type="submit" style="padding: 0.25rem 0.55rem; font-size: 0.8rem; margin: 0; width: auto;">
-      Salvar
-    </button>
+  <div class="config-edit-actions">
+    <button type="submit" class="btn-save">Salvar</button>
     <button
       type="button"
-      class="outline secondary"
-      style="padding: 0.25rem 0.55rem; font-size: 0.8rem; margin: 0; width: auto;"
+      class="btn-cancel"
       hx-get="/configuracoes/categorias/{{ cat.id }}"
       hx-target="#categoria-{{ cat.id }}"
       hx-swap="outerHTML"

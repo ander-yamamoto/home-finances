@@ -1,20 +1,18 @@
-<tr id="lancamento-{{ lanc.id }}" style="border-bottom: 1px solid #e2e8f0; background: #f8fafc;">
-  <td style="padding: 0.5rem 0.35rem;">
+<tr id="lancamento-{{ lanc.id }}" class="lanc-edit-row">
+  <td>
     <input
       type="date"
       name="data_lanc"
       form="edit-form-{{ lanc.id }}"
       value="{{ lanc.data.isoformat() }}"
       required
-      style="margin: 0; padding: 0.35rem 0.4rem; font-size: 0.85rem;"
     >
   </td>
-  <td style="padding: 0.5rem 0.35rem;">
+  <td>
     <select
       name="item_id"
       form="edit-form-{{ lanc.id }}"
       required
-      style="margin: 0; padding: 0.35rem 0.4rem; font-size: 0.85rem;"
     >
       {% for item in itens_orcamento %}
       <option value="{{ item.id }}" {% if item.id == lanc.item_id %}selected{% endif %}>
@@ -23,25 +21,23 @@
       {% endfor %}
     </select>
   </td>
-  <td class="hide-mobile" style="padding: 0.5rem 0.35rem; color: #64748b; font-size: 0.85rem;">
+  <td class="hide-mobile lanc-edit-cat">
     {{ lanc.categoria.nome if lanc.categoria else "—" }}
   </td>
-  <td class="hide-mobile" style="padding: 0.5rem 0.35rem;">
+  <td class="hide-mobile">
     <input
       type="text"
       name="descricao"
       form="edit-form-{{ lanc.id }}"
       value="{{ lanc.descricao }}"
       required
-      style="margin: 0; padding: 0.35rem 0.4rem; font-size: 0.85rem;"
     >
   </td>
-  <td class="col-pagamento" style="padding: 0.5rem 0.35rem;">
+  <td class="col-pagamento">
     <select
       name="modo_pagamento_id"
       form="edit-form-{{ lanc.id }}"
       required
-      style="margin: 0; padding: 0.35rem 0.4rem; font-size: 0.85rem;"
     >
       {% for modo in modos_pagamento %}
       <option value="{{ modo.id }}" {% if modo.id == lanc.modo_pagamento_id %}selected{% endif %}>
@@ -50,7 +46,7 @@
       {% endfor %}
     </select>
   </td>
-  <td style="padding: 0.5rem 0.35rem;">
+  <td>
     <input
       type="number"
       name="valor"
@@ -59,24 +55,20 @@
       min="0.01"
       value="{{ lanc.valor }}"
       required
-      style="margin: 0; padding: 0.35rem 0.4rem; font-size: 0.85rem; text-align: right;"
     >
   </td>
-  <td style="padding: 0.5rem 0.35rem; text-align: right; white-space: nowrap;">
+  <td style="text-align: right; white-space: nowrap;">
     <form
       id="edit-form-{{ lanc.id }}"
+      class="lanc-edit-actions"
       hx-put="/lancamentos/{{ lanc.id }}"
       hx-target="#lancamento-{{ lanc.id }}"
       hx-swap="outerHTML"
-      style="display: inline-flex; gap: 0.25rem; margin: 0;"
     >
-      <button type="submit" style="margin: 0; padding: 0.3rem 0.55rem; font-size: 0.8rem; width: auto;">
-        Salvar
-      </button>
+      <button type="submit" class="btn-save">Salvar</button>
       <button
         type="button"
-        class="outline secondary"
-        style="margin: 0; padding: 0.3rem 0.55rem; font-size: 0.8rem; width: auto;"
+        class="btn-cancel"
         hx-get="/lancamentos/{{ lanc.id }}"
         hx-target="#lancamento-{{ lanc.id }}"
         hx-swap="outerHTML"
