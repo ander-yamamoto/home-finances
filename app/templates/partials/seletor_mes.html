@@ -1,0 +1,111 @@
+<style>
+  .month-selector {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: transparent;
+    border: none;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .month-selector-label {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text);
+    text-transform: lowercase;
+    user-select: none;
+  }
+
+  .month-selector-form {
+    position: relative;
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .month-selector-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--muted);
+    cursor: pointer;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    transition: border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  }
+
+  .month-selector-btn:hover {
+    border-color: #cbd5e1;
+    color: var(--text);
+    background: var(--bg);
+  }
+
+  .month-selector-btn:focus-visible {
+    outline: none;
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px var(--green-soft);
+  }
+
+  .month-selector-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+</style>
+
+<div class="month-selector">
+  <span class="month-selector-label" data-mes="{{ seletor_mes }}">{{ seletor_mes }}</span>
+
+  <form method="get" action="{{ seletor_action }}" class="month-selector-form">
+    <input
+      type="month"
+      name="mes"
+      value="{{ seletor_mes }}"
+      class="month-selector-input"
+      aria-label="Selecionar mês"
+      tabindex="-1"
+      onchange="this.form.submit()"
+    >
+    <button
+      type="button"
+      class="month-selector-btn"
+      title="Selecionar mês"
+      aria-label="Selecionar mês"
+      onclick="const inp = this.previousElementSibling; if (inp && inp.showPicker) { inp.showPicker(); } else if (inp) { inp.focus(); inp.click(); }"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+        <line x1="16" y1="2" x2="16" y2="6"/>
+        <line x1="8" y1="2" x2="8" y2="6"/>
+        <line x1="3" y1="10" x2="21" y2="10"/>
+      </svg>
+    </button>
+  </form>
+</div>
+
+<script>
+  // Formata "2026-12" -> "dez/2026"
+  document.querySelectorAll('.month-selector-label[data-mes]').forEach(el => {
+    const val = el.getAttribute('data-mes');
+    if (val && /^\d{4}-\d{2}$/.test(val)) {
+      const [ano, mes] = val.split('-').map(Number);
+      const data = new Date(ano, mes - 1, 1);
+      const mesCurto = new Intl.DateTimeFormat('pt-BR', { month: 'short' })
+        .format(data)
+        .replace('.', '');
+      el.textContent = `${mesCurto}/${ano}`;
+    }
+  });
+</script>

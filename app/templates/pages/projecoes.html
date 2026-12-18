@@ -3,28 +3,131 @@
 {% block title %}{{ app_name }} — Projeção de Gastos{% endblock %}
 
 {% block content %}
+<style>
+  .form-projecao {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 160px auto;
+    gap: 0.75rem;
+    align-items: end;
+    margin-top: 1rem;
+  }
+
+  .form-projecao label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    margin: 0;
+    min-width: 0;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .form-projecao input,
+  .form-projecao select,
+  .form-projecao button {
+    width: 100%;
+    min-width: 0;
+    height: 38px;
+    padding: 0 0.65rem;
+    margin: 0;
+    font-family: inherit;
+    font-size: 0.9rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+  }
+
+  .form-projecao select {
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .form-projecao input:focus,
+  .form-projecao select:focus {
+    outline: none;
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px var(--green-soft);
+  }
+
+  .form-projecao button[type="submit"] {
+    width: auto;
+    padding: 0 1.25rem;
+    background: var(--green);
+    color: #fff;
+    border: none;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+  }
+
+  .form-projecao button[type="submit"]:hover {
+    opacity: 0.9;
+  }
+
+  @media (max-width: 600px) {
+    .form-projecao {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .form-projecao label:first-of-type {
+      grid-column: 1 / -1;
+    }
+
+    .form-projecao button[type="submit"] {
+      width: 100%;
+    }
+  }
+</style>
+
 <section class="page-header">
   <div>
     <h2>Projeção de Gastos</h2>
     <p class="subtitle">Defina suas entradas estimadas e o teto de gasto mensal por categoria.</p>
   </div>
-  <div class="month-selector">
-    <form method="get" action="/projecoes" style="margin: 0;">
-      <input
-        type="month"
-        name="mes"
-        value="{{ mes_referencia }}"
-        aria-label="Selecionar mês"
-        onchange="this.form.submit()"
-        style="margin: 0; padding: 0.45rem 0.65rem;"
-      >
-    </form>
-  </div>
+  {% with seletor_action='/projecoes', seletor_mes=mes_referencia %}
+    {% include "partials/seletor_mes.html" %}
+  {% endwith %}
 </section>
 
 {% include "partials/projecoes_cards.html" %}
 
-<section class="panel">
+<section class="panel" style="margin-bottom: 1.5rem;">
+  <details open>
+    <summary style="font-weight: 600; cursor: pointer;">+ Nova projeção</summary>
+    <form
+      class="form-projecao"
+      hx-post="/projecoes/itens"
+      hx-swap="none"
+      hx-on::after-request="if(event.detail.successful) this.reset()"
+    >
+      <input type="hidden" name="mes" value="{{ mes_referencia }}">
+
+      <label>
+        Item de orçamento
+        <select name="item_id" required>
+          <option value="" disabled selected>Selecione um item...</option>
+          {% for item_orc in itens_orcamento %}
+          <option value="{{ item_orc.id }}">
+            {{ item_orc.nome }} ({{ item_orc.categoria.nome }})
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label>
+        Valor mensal (R$)
+        <input type="number" name="valor_mensal" step="0.01" min="0.01" placeholder="0,00" required>
+      </label>
+
+      <button type="submit">Adicionar</button>
+    </form>
+  </details>
+</section>
+
+<section class="panel" style="margin-bottom: 1.5rem;">
   <div class="panel-header">
     <h3>Entradas Previstas</h3>
     <span class="subtitle">Receitas estimadas para {{ mes_referencia }}</span>
@@ -38,56 +141,25 @@
     {% endfor %}
   </div>
 </section>
+
 <section class="panel">
   <div class="panel-header">
-    <h3>Teto por Categoria</h3>
+    <h3>Gastos Previstos</h3>
     <span class="subtitle">Clique em uma categoria para ver os itens</span>
   </div>
-  <form
-    hx-post="/projecoes/itens"
-    hx-swap="none"
-    hx-on::after-request="if(event.detail.successful) this.reset()"
-    style="display: grid; grid-template-columns: 1fr 160px auto; gap: 0.5rem; align-items: end; margin-bottom: 1.25rem;"
-  >
-    <input type="hidden" name="mes" value="{{ mes_referencia }}">
 
-    <label style="margin: 0; font-size: 0.85rem;">
-      Item de orçamento
-      <select name="item_id" required style="margin: 0;">
-        <option value="" disabled selected>Selecione um item...</option>
-        {% for item_orc in itens_orcamento %}
-        <option value="{{ item_orc.id }}">
-          {{ item_orc.nome }} ({{ item_orc.categoria.nome }})
-        </option>
-        {% endfor %}
-      </select>
-    </label>
-
-    <label style="margin: 0; font-size: 0.85rem;">
-      Valor mensal (R$)
-      <input type="number" name="valor_mensal" step="0.01" min="0.01" placeholder="0,00" required style="margin: 0;">
-    </label>
-
-    <button type="submit" style="margin: 0; width: auto;">
-      Adicionar
-    </button>
-  </form>
   <div class="categorias-lista">
     {% for cat in categorias %}
-    <details style="border-bottom: 1px solid #f1f5f9; padding: 0.5rem 0;">
-      <summary style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; padding: 0.5rem 0; font-weight: 600;">
+    <details style="border-bottom: 1px solid #f1f5f9; padding: 0.2rem 0; margin: 0;">
+      <summary style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; padding: 0.15rem 0; margin: 0; font-weight: 600; font-size: 0.9rem; line-height: 1.2;">
         <span>{{ cat.nome }}</span>
         <strong id="projecao-cat-total-{{ cat.id }}">R$ {{ cat.total | brl }}</strong>
       </summary>
 
-      <div style="overflow-x: auto; padding: 0.25rem 0 0.5rem 0.75rem;">
-        <table style="width: 100%; border-collapse: collapse; margin: 0;">
-          <div id="projecao-cat-itens-{{ cat.id }}" style="padding: 0.25rem 0 0.5rem 1.25rem;">
-            {% for item in cat.itens %}
-              {% include "partials/projecao_item_row.html" %}
-            {% endfor %}
-          </div>
-        </table>
+      <div id="projecao-cat-itens-{{ cat.id }}" style="padding: 0.15rem 0 0.25rem 1rem;">
+        {% for item in cat.itens %}
+          {% include "partials/projecao_item_row.html" %}
+        {% endfor %}
       </div>
     </details>
     {% else %}
