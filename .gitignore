@@ -39,3 +39,6 @@ Thumbs.db
 
 # Logs
 *.log
+
+# banco de dados
+pgdata-dev/

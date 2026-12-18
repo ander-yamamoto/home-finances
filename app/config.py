@@ -1,11 +1,15 @@
-# app/config.py
 from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
     app_name: str = "Finanças Homelab"
-    app_version: str = "0.1.2"
+    app_version: str = "0.2.0"
     environment: str = "development"
+    database_url: str = (
+        "postgresql+psycopg://financas:financas@localhost:5432/home_finances"
+    )
+
+    model_config = {"env_file": ".env", "extra": "ignore"}
 
 
 settings = Settings()

@@ -1,11 +1,7 @@
 from fastapi.testclient import TestClient
 
-from app.main import app
 
-client = TestClient(app)
-
-
-def test_health_check():
+def test_health_check(client: TestClient) -> None:
     response = client.get("/health")
     assert response.status_code == 200
     data = response.json()
@@ -13,7 +9,7 @@ def test_health_check():
     assert "version" in data
 
 
-def test_home_page_renders():
+def test_home_page_renders(client: TestClient) -> None:
     response = client.get("/")
     assert response.status_code == 200
     assert "Finanças Homelab" in response.text
