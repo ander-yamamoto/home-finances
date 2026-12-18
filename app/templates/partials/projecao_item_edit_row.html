@@ -1,0 +1,54 @@
+<tr id="projecao-item-{{ item.id }}" style="border-bottom: 1px solid #e2e8f0; background: #f8fafc;">
+  <td style="padding: 0.5rem; font-weight: 500;">
+    {{ item.nome }}
+    {% if item.is_anual %}
+      <small style="color: #64748b; font-weight: 400;">(anual)</small>
+    {% endif %}
+  </td>
+  <td style="padding: 0.5rem; color: #64748b; text-transform: capitalize;">
+    {{ item.classificacao }}
+  </td>
+  <td style="padding: 0.5rem; text-align: right; color: #64748b;">
+    {% if item.is_anual %}
+      (× 12 auto)
+    {% else %}
+      —
+    {% endif %}
+  </td>
+  <td style="padding: 0.5rem;">
+    <input
+      type="number"
+      name="valor_mensal"
+      form="edit-proj-form-{{ item.id }}"
+      step="0.01"
+      min="0.00"
+      value="{{ item.valor_mensal }}"
+      required
+      autofocus
+      style="margin: 0; padding: 0.35rem 0.5rem; font-size: 0.85rem; text-align: right; max-width: 140px; margin-left: auto;"
+    >
+  </td>
+  <td style="padding: 0.5rem; text-align: right; white-space: nowrap;">
+    <form
+      id="edit-proj-form-{{ item.id }}"
+      hx-put="/projecoes/itens/{{ item.id }}"
+      hx-target="#projecao-item-{{ item.id }}"
+      hx-swap="outerHTML"
+      style="display: inline-flex; gap: 0.25rem; margin: 0;"
+    >
+      <button type="submit" style="margin: 0; padding: 0.3rem 0.55rem; font-size: 0.8rem; width: auto;">
+        Salvar
+      </button>
+      <button
+        type="button"
+        class="outline secondary"
+        style="margin: 0; padding: 0.3rem 0.55rem; font-size: 0.8rem; width: auto;"
+        hx-get="/projecoes/itens/{{ item.id }}"
+        hx-target="#projecao-item-{{ item.id }}"
+        hx-swap="outerHTML"
+      >
+        Cancelar
+      </button>
+    </form>
+  </td>
+</tr>

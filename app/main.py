@@ -239,6 +239,14 @@ def projecoes(
             }
         )
 
+    # <--- NOVO: busca os itens de orçamento para popular o <select> do formulário
+    itens_orcamento = session.exec(
+        select(ItemOrcamento)
+        .options(joinedload(ItemOrcamento.categoria))
+        .where(ItemOrcamento.ativo.is_(True))
+        .order_by(ItemOrcamento.nome)
+    ).all()
+
     context = {
         "active_page": "projecoes",
         "mes_referencia": mes,
@@ -247,8 +255,222 @@ def projecoes(
         "total_provisoes": total_provisoes,
         "saldo_projetado": entradas_previstas - total_projetado,
         "categorias": categorias_agrupadas,
+        "itens_orcamento": itens_orcamento,  # <--- NOVO
     }
     return templates.TemplateResponse(request, "pages/projecoes.html", context)
+
+
+def _get_projecao_item_dict(
+    session: SessionDep, proj_item_id: int
+) -> tuple[ProjecaoItem, ItemOrcamento, dict]:
+    row = session.exec(
+        select(ProjecaoItem, ItemOrcamento)
+        .join(ItemOrcamento, ProjecaoItem.item_id == ItemOrcamento.id)
+        .where(ProjecaoItem.id == proj_item_id)
+    ).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Item de projeção não encontrado")
+
+    proj_item, item_orc = row
+    item_dict = {
+        "id": proj_item.id,
+        "nome": item_orc.nome,
+        "classificacao": item_orc.classificacao.value,
+        "is_anual": item_orc.is_anual,
+        "valor_anual": proj_item.valor_anual,
+        "valor_mensal": proj_item.valor_mensal,
+    }
+    return proj_item, item_orc, item_dict
+
+
+def _calcular_resumo_projecao(
+    session: SessionDep, projecao_id: int, categoria_id: int
+) -> dict:
+    itens_proj = session.exec(
+        select(ProjecaoItem, ItemOrcamento)
+        .join(ItemOrcamento, ProjecaoItem.item_id == ItemOrcamento.id)
+        .where(ProjecaoItem.projecao_id == projecao_id)
+    ).all()
+
+    entradas_previstas = Decimal("0.00")
+    total_projetado = Decimal("0.00")
+    total_provisoes = Decimal("0.00")
+    total_categoria = Decimal("0.00")
+
+    for proj_item, item_orc in itens_proj:
+        if item_orc.tipo == TipoLancamento.ENTRADA:
+            entradas_previstas += proj_item.valor_mensal
+            continue
+
+        total_projetado += proj_item.valor_mensal
+        if item_orc.is_anual:
+            total_provisoes += proj_item.valor_mensal
+        if item_orc.categoria_id == categoria_id:
+            total_categoria += proj_item.valor_mensal
+
+    return {
+        "entradas_previstas": entradas_previstas,
+        "total_projetado": total_projetado,
+        "total_provisoes": total_provisoes,
+        "saldo_projetado": entradas_previstas - total_projetado,
+        "total_categoria": total_categoria,
+    }
+
+
+@app.get("/projecoes/itens/{proj_item_id}", response_class=HTMLResponse)
+def obter_projecao_item_row(
+    request: Request,
+    session: SessionDep,
+    proj_item_id: int,
+):
+    _, _, item_dict = _get_projecao_item_dict(session, proj_item_id)
+    return templates.TemplateResponse(
+        request, "partials/projecao_item_row.html", {"item": item_dict}
+    )
+
+
+@app.get("/projecoes/itens/{proj_item_id}/edit", response_class=HTMLResponse)
+def editar_projecao_item_form(
+    request: Request,
+    session: SessionDep,
+    proj_item_id: int,
+):
+    _, _, item_dict = _get_projecao_item_dict(session, proj_item_id)
+    return templates.TemplateResponse(
+        request, "partials/projecao_item_edit_row.html", {"item": item_dict}
+    )
+
+
+@app.put("/projecoes/itens/{proj_item_id}", response_class=HTMLResponse)
+def atualizar_projecao_item(
+    request: Request,
+    session: SessionDep,
+    proj_item_id: int,
+    valor_mensal: Annotated[Decimal, Form()],
+):
+    proj_item, item_orc, _ = _get_projecao_item_dict(session, proj_item_id)
+
+    proj_item.valor_mensal = valor_mensal
+    if item_orc.is_anual:
+        proj_item.valor_anual = (valor_mensal * Decimal(12)).quantize(Decimal("0.01"))
+
+    session.add(proj_item)
+    session.commit()
+    session.refresh(proj_item)
+
+    item_dict = {
+        "id": proj_item.id,
+        "nome": item_orc.nome,
+        "classificacao": item_orc.classificacao.value,
+        "is_anual": item_orc.is_anual,
+        "valor_anual": proj_item.valor_anual,
+        "valor_mensal": proj_item.valor_mensal,
+    }
+    resumo = _calcular_resumo_projecao(
+        session, proj_item.projecao_id, item_orc.categoria_id
+    )
+
+    row_html = templates.get_template("partials/projecao_item_row.html").render(
+        {"request": request, "item": item_dict}
+    )
+    cards_html = templates.get_template("partials/projecoes_cards.html").render(
+        {"request": request, "oob": True, **resumo}
+    )
+    cat_total_html = (
+        f'<strong id="projecao-cat-total-{item_orc.categoria_id}" hx-swap-oob="true">'
+        f"R$ {format_brl(resumo['total_categoria'])}</strong>"
+    )
+    return HTMLResponse(content=row_html + cards_html + cat_total_html)
+
+
+@app.post("/projecoes/itens", response_class=HTMLResponse)
+def criar_projecao_item(
+    request: Request,
+    session: SessionDep,
+    mes: Annotated[str, Form()],
+    item_id: Annotated[int, Form()],
+    valor_mensal: Annotated[Decimal, Form()],
+):
+    mes, _, _, _, _ = _parse_mes(mes)
+    item_orc = session.get(ItemOrcamento, item_id)
+    if not item_orc:
+        raise HTTPException(status_code=404, detail="Item de orçamento não encontrado")
+
+    # Cria a projeção do mês automaticamente se ainda não existir
+    projecao = session.exec(
+        select(ProjecaoMensal).where(ProjecaoMensal.mes_referencia == mes)
+    ).first()
+    if not projecao:
+        projecao = ProjecaoMensal(mes_referencia=mes)
+        session.add(projecao)
+        session.commit()
+        session.refresh(projecao)
+
+    valor_anual = (
+        (valor_mensal * Decimal(12)).quantize(Decimal("0.01"))
+        if item_orc.is_anual
+        else None
+    )
+    novo = ProjecaoItem(
+        projecao_id=projecao.id,
+        item_id=item_orc.id,
+        valor_mensal=valor_mensal,
+        valor_anual=valor_anual,
+    )
+    session.add(novo)
+    session.commit()
+    session.refresh(novo)
+
+    item_dict = {
+        "id": novo.id,
+        "nome": item_orc.nome,
+        "classificacao": item_orc.classificacao.value,
+        "is_anual": item_orc.is_anual,
+        "valor_anual": novo.valor_anual,
+        "valor_mensal": novo.valor_mensal,
+    }
+    resumo = _calcular_resumo_projecao(session, projecao.id, item_orc.categoria_id)
+
+    row_html = templates.get_template("partials/projecao_item_row.html").render(
+        {"request": request, "item": item_dict}
+    )
+    cards_html = templates.get_template("partials/projecoes_cards.html").render(
+        {"request": request, "oob": True, **resumo}
+    )
+    cat_total_html = (
+        f'<strong id="projecao-cat-total-{item_orc.categoria_id}" hx-swap-oob="true">'
+        f"R$ {format_brl(resumo['total_categoria'])}</strong>"
+    )
+    # Envolve o item em um container OOB para anexar na categoria correta
+    item_oob_html = (
+        f'<div id="projecao-cat-itens-{item_orc.categoria_id}" hx-swap-oob="beforeend">'
+        f"{row_html}</div>"
+    )
+    return HTMLResponse(content=item_oob_html + cards_html + cat_total_html)
+
+
+@app.delete("/projecoes/itens/{proj_item_id}", response_class=HTMLResponse)
+def excluir_projecao_item(
+    request: Request,
+    session: SessionDep,
+    proj_item_id: int,
+):
+    proj_item, item_orc, _ = _get_projecao_item_dict(session, proj_item_id)
+    projecao_id = proj_item.projecao_id
+    categoria_id = item_orc.categoria_id
+
+    session.delete(proj_item)
+    session.commit()
+
+    resumo = _calcular_resumo_projecao(session, projecao_id, categoria_id)
+    cards_html = templates.get_template("partials/projecoes_cards.html").render(
+        {"request": request, "oob": True, **resumo}
+    )
+    cat_total_html = (
+        f'<strong id="projecao-cat-total-{categoria_id}" hx-swap-oob="true">'
+        f"R$ {format_brl(resumo['total_categoria'])}</strong>"
+    )
+    return HTMLResponse(content=cards_html + cat_total_html)
 
 
 def _calcular_resumo_mes(session: SessionDep, mes: str) -> dict:
