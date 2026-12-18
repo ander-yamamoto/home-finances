@@ -1,0 +1,30 @@
+<section
+  id="projecoes-cards-resumo"
+  class="cards-grid"
+  {% if oob %}hx-swap-oob="true"{% endif %}
+>
+  <div class="summary-card card-green">
+    <div class="card-body">
+      <span class="card-title">Entradas Previstas</span>
+      <strong class="card-amount text-green">R$ {{ entradas_previstas | brl }}</strong>
+    </div>
+  </div>
+  <div class="summary-card card-orange">
+    <div class="card-body">
+      <span class="card-title">Total Projetado</span>
+      <strong class="card-amount">R$ {{ total_projetado | brl }}</strong>
+    </div>
+  </div>
+  <div class="summary-card">
+    <div class="card-body">
+      <span class="card-title">Provisões (Anuais)</span>
+      <strong class="card-amount">R$ {{ total_provisoes | brl }}</strong>
+    </div>
+  </div>
+  <div class="summary-card card-green">
+    <div class="card-body">
+      <span class="card-title">Saldo Projetado</span>
+      <strong class="card-amount text-green">R$ {{ saldo_projetado | brl }}</strong>
+    </div>
+  </div>
+</section>

@@ -9,70 +9,85 @@
     <p class="subtitle">Defina suas entradas estimadas e o teto de gasto mensal por categoria.</p>
   </div>
   <div class="month-selector">
-    <select aria-label="Selecionar mês">
-      <option selected>{{ mes_referencia }}</option>
-    </select>
+    <form method="get" action="/projecoes" style="margin: 0;">
+      <input
+        type="month"
+        name="mes"
+        value="{{ mes_referencia }}"
+        aria-label="Selecionar mês"
+        onchange="this.form.submit()"
+        style="margin: 0; padding: 0.45rem 0.65rem;"
+      >
+    </form>
   </div>
 </section>
 
-<section class="cards-grid">
-  <div class="summary-card card-green">
-    <div class="card-body">
-      <span class="card-title">Entradas Previstas</span>
-      <strong class="card-amount text-green">R$ {{ entradas_previstas | brl }}</strong>
-    </div>
+{% include "partials/projecoes_cards.html" %}
+
+<section class="panel">
+  <div class="panel-header">
+    <h3>Entradas Previstas</h3>
+    <span class="subtitle">Receitas estimadas para {{ mes_referencia }}</span>
   </div>
-  <div class="summary-card card-orange">
-    <div class="card-body">
-      <span class="card-title">Total Projetado</span>
-      <strong class="card-amount">R$ {{ total_projetado | brl }}</strong>
-    </div>
-  </div>
-  <div class="summary-card card-orange">
-    <div class="card-body">
-      <span class="card-title">Provisão Anual (1/12)</span>
-      <strong class="card-amount">R$ {{ total_provisoes | brl }}</strong>
-    </div>
-  </div>
-  <div class="summary-card card-green">
-    <div class="card-body">
-      <span class="card-title">Saldo Projetado</span>
-      <strong class="card-amount text-green">R$ {{ saldo_projetado | brl }}</strong>
-    </div>
+
+  <div id="projecao-entradas-itens" style="padding: 0.25rem 0;">
+    {% for item in itens_entradas %}
+      {% include "partials/projecao_item_row.html" %}
+    {% else %}
+      <p class="subtitle">Nenhuma entrada prevista para este mês.</p>
+    {% endfor %}
   </div>
 </section>
-
 <section class="panel">
   <div class="panel-header">
     <h3>Teto por Categoria</h3>
     <span class="subtitle">Clique em uma categoria para ver os itens</span>
   </div>
+  <form
+    hx-post="/projecoes/itens"
+    hx-swap="none"
+    hx-on::after-request="if(event.detail.successful) this.reset()"
+    style="display: grid; grid-template-columns: 1fr 160px auto; gap: 0.5rem; align-items: end; margin-bottom: 1.25rem;"
+  >
+    <input type="hidden" name="mes" value="{{ mes_referencia }}">
 
+    <label style="margin: 0; font-size: 0.85rem;">
+      Item de orçamento
+      <select name="item_id" required style="margin: 0;">
+        <option value="" disabled selected>Selecione um item...</option>
+        {% for item_orc in itens_orcamento %}
+        <option value="{{ item_orc.id }}">
+          {{ item_orc.nome }} ({{ item_orc.categoria.nome }})
+        </option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <label style="margin: 0; font-size: 0.85rem;">
+      Valor mensal (R$)
+      <input type="number" name="valor_mensal" step="0.01" min="0.01" placeholder="0,00" required style="margin: 0;">
+    </label>
+
+    <button type="submit" style="margin: 0; width: auto;">
+      Adicionar
+    </button>
+  </form>
   <div class="categorias-lista">
     {% for cat in categorias %}
     <details style="border-bottom: 1px solid #f1f5f9; padding: 0.5rem 0;">
       <summary style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; padding: 0.5rem 0; font-weight: 600;">
         <span>{{ cat.nome }}</span>
-        <span class="val-proj">R$ {{ cat.total | brl }}</span>
+        <strong id="projecao-cat-total-{{ cat.id }}">R$ {{ cat.total | brl }}</strong>
       </summary>
 
-      <div style="padding: 0.25rem 0 0.5rem 1.25rem;">
-        {% for item in cat.itens %}
-        <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.35rem 0; font-size: 0.95rem;">
-          <div>
-            <span>{{ item.nome }}</span>
-            <span class="pct-badge normal" style="margin-left: 0.4rem; font-size: 0.75rem;">
-              {{ item.classificacao | capitalize }}
-            </span>
-            {% if item.is_anual %}
-            <span class="pct-badge normal" style="margin-left: 0.25rem; font-size: 0.75rem;">
-              1/12 (R$ {{ item.valor_anual | brl }}/ano)
-            </span>
-            {% endif %}
+      <div style="overflow-x: auto; padding: 0.25rem 0 0.5rem 0.75rem;">
+        <table style="width: 100%; border-collapse: collapse; margin: 0;">
+          <div id="projecao-cat-itens-{{ cat.id }}" style="padding: 0.25rem 0 0.5rem 1.25rem;">
+            {% for item in cat.itens %}
+              {% include "partials/projecao_item_row.html" %}
+            {% endfor %}
           </div>
-          <span>R$ {{ item.valor_mensal | brl }}</span>
-        </div>
-        {% endfor %}
+        </table>
       </div>
     </details>
     {% else %}

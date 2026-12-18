@@ -27,40 +27,81 @@
     <p class="subtitle">Registre e consulte todas as suas entradas e saídas.</p>
   </div>
   <div class="month-selector">
-    <select aria-label="Selecionar mês">
-      <option selected>{{ mes_referencia }}</option>
-    </select>
+    <form method="get" action="/lancamentos" style="margin: 0;">
+      <input
+        type="month"
+        name="mes"
+        value="{{ mes_referencia }}"
+        aria-label="Selecionar mês"
+        onchange="this.form.submit()"
+        style="margin: 0; padding: 0.45rem 0.65rem;"
+      >
+    </form>
   </div>
 </section>
 
-<section class="cards-grid">
-  <div class="summary-card card-green">
-    <div class="card-body">
-      <span class="card-title">Entradas</span>
-      <strong class="card-amount text-green">R$ {{ total_entradas | brl }}</strong>
-    </div>
-  </div>
-  <div class="summary-card card-orange">
-    <div class="card-body">
-      <span class="card-title">Saídas</span>
-      <strong class="card-amount">R$ {{ total_saidas | brl }}</strong>
-    </div>
-  </div>
-  <div class="summary-card card-green">
-    <div class="card-body">
-      <span class="card-title">Saldo do Mês</span>
-      <strong class="card-amount text-green">R$ {{ saldo | brl }}</strong>
-    </div>
-  </div>
+{% include "partials/lancamentos_cards.html" %}
+
+<section class="panel" style="margin-bottom: 1.5rem;">
+  <details open>
+    <summary style="font-weight: 600; cursor: pointer;">+ Novo lançamento</summary>
+    <form
+      hx-post="/lancamentos"
+      hx-target="#tabela-lancamentos-body"
+      hx-swap="afterbegin"
+      hx-on::after-request="if(event.detail.successful) this.reset()"
+      style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; align-items: end; margin-top: 1rem;"
+    >
+      <label style="margin: 0;">
+        Data
+        <input
+          type="date"
+          name="data_lanc"
+          value="{{ data_padrao }}"
+          required
+          style="margin: 0;"
+        >
+      </label>
+      <label style="margin: 0;">
+        Item
+        <select name="item_id" required style="margin: 0;">
+          <option value="">Selecione...</option>
+          {% for item in itens_orcamento %}
+          <option value="{{ item.id }}">{{ item.nome }} ({{ item.categoria.nome }})</option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label style="margin: 0;">
+        Descrição
+        <input type="text" name="descricao" placeholder="Ex.: Supermercado" required style="margin: 0;">
+      </label>
+
+      <label style="margin: 0;">
+        Pagamento
+        <select name="modo_pagamento_id" required style="margin: 0;">
+          {% for modo in modos_pagamento %}
+          <option value="{{ modo.id }}">{{ modo.nome }}</option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label style="margin: 0;">
+        Valor (R$)
+        <input type="number" name="valor" step="0.01" min="0.01" placeholder="0,00" required style="margin: 0;">
+      </label>
+
+      <button type="submit" style="margin: 0;">Adicionar</button>
+    </form>
+  </details>
 </section>
 
 <section class="panel">
   <div class="panel-header">
     <h3>Movimentações de {{ mes_referencia }}</h3>
-    <span class="subtitle">{{ lancamentos | length }} registro(s)</span>
+    <span id="contador-lancamentos" class="subtitle">{{ lancamentos | length }} registro(s)</span>
   </div>
 
-  {% if lancamentos %}
   <div style="overflow-x: auto;">
     <table class="tabela-lancamentos" style="width: 100%; border-collapse: collapse;">
       <thead>
@@ -71,38 +112,15 @@
           <th class="hide-mobile" style="padding: 0.75rem 0.5rem;">Descrição</th>
           <th class="col-pagamento" style="padding: 0.75rem 0.5rem;">Pagamento</th>
           <th style="padding: 0.75rem 0.5rem; text-align: right;">Valor</th>
+          <th style="padding: 0.75rem 0.5rem; text-align: right;">Ações</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody id="tabela-lancamentos-body">
         {% for lanc in lancamentos %}
-        <tr style="border-bottom: 1px solid #f1f5f9;">
-          <td style="padding: 0.75rem 0.5rem; white-space: nowrap;">
-            {{ lanc.data.strftime("%d/%m/%Y") }}
-          </td>
-          <td style="padding: 0.75rem 0.5rem; font-weight: 500;">
-            {{ lanc.item.nome if lanc.item else "—" }}
-          </td>
-          <td class="hide-mobile" style="padding: 0.75rem 0.5rem;">
-            {{ lanc.categoria.nome if lanc.categoria else "—" }}
-          </td>
-          <td class="hide-mobile" style="padding: 0.75rem 0.5rem; color: #475569;">
-            {{ lanc.descricao }}
-          </td>
-          <td class="col-pagamento" style="padding: 0.75rem 0.5rem; white-space: nowrap;">
-            {{ lanc.modo_pagamento.nome if lanc.modo_pagamento else "—" }}
-          </td>
-          <td
-            style="padding: 0.75rem 0.5rem; text-align: right; font-weight: 600; white-space: nowrap; {% if lanc.tipo.value == 'entrada' %}color: #009E73;{% else %}color: #D55E00;{% endif %}"
-          >
-            {% if lanc.tipo.value == "entrada" %}+{% else %}-{% endif %} R$ {{ lanc.valor | brl }}
-          </td>
-        </tr>
+          {% include "partials/lancamento_row.html" %}
         {% endfor %}
       </tbody>
     </table>
   </div>
-  {% else %}
-  <p class="subtitle">Nenhum lançamento registrado em {{ mes_referencia }}.</p>
-  {% endif %}
 </section>
 {% endblock %}

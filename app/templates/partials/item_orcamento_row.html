@@ -1,0 +1,68 @@
+<div
+  id="item-orc-{{ item.id }}"
+  style="display: flex; justify-content: space-between; align-items: center; padding: 0.45rem 0; border-bottom: 1px solid #f1f5f9; font-size: 0.95rem; gap: 0.5rem;"
+>
+  <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+    <span {% if not item.ativo %}style="color: #94a3b8; text-decoration: line-through;"{% endif %}>
+      {{ item.nome }}
+    </span>
+    <span class="pct-badge" style="font-size: 0.7rem; background: #f1f5f9; color: #475569;">
+      {{ item.categoria.nome }}
+    </span>
+    <span class="pct-badge normal" style="font-size: 0.7rem;">
+      {{ item.classificacao.value | capitalize }}
+    </span>
+    {% if item.tipo.value == "entrada" %}
+    <span class="pct-badge" style="font-size: 0.7rem; background: #dcfce7; color: #166534;">
+      Entrada
+    </span>
+    {% endif %}
+    {% if item.is_anual %}
+    <span class="pct-badge" style="font-size: 0.7rem; background: #e0f2fe; color: #075985;">
+      Anual (1/12)
+    </span>
+    {% endif %}
+    {% if not item.ativo %}
+    <span class="pct-badge" style="font-size: 0.7rem; background: #f1f5f9; color: #64748b;">
+      Inativo
+    </span>
+    {% endif %}
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 0.25rem; flex-shrink: 0;">
+    <button
+      type="button"
+      class="outline"
+      title="Editar"
+      aria-label="Editar {{ item.nome }}"
+      style="padding: 0.25rem; margin: 0; width: auto; display: inline-flex; align-items: center; justify-content: center; border-color: transparent;"
+      hx-get="/configuracoes/itens/{{ item.id }}/edit"
+      hx-target="#item-orc-{{ item.id }}"
+      hx-swap="outerHTML"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 20h9"/>
+        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+      </svg>
+    </button>
+    <button
+      type="button"
+      class="outline secondary"
+      title="Excluir"
+      aria-label="Excluir {{ item.nome }}"
+      style="padding: 0.25rem; margin: 0; width: auto; display: inline-flex; align-items: center; justify-content: center; border-color: transparent; color: #D55E00;"
+      hx-delete="/configuracoes/itens/{{ item.id }}"
+      hx-target="#item-orc-{{ item.id }}"
+      hx-swap="outerHTML"
+      hx-confirm="Excluir o item '{{ item.nome }}'?"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 6h18"/>
+        <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+        <line x1="10" x2="10" y1="11" y2="17"/>
+        <line x1="14" x2="14" y1="11" y2="17"/>
+      </svg>
+    </button>
+  </div>
+</div>
