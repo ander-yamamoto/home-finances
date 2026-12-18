@@ -3,7 +3,7 @@ from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
     app_name: str = "Finanças Homelab"
-    app_version: str = "0.2.0"
+    app_version: str = "0.2.1"
     environment: str = "development"
     database_url: str = (
         "postgresql+psycopg://financas:financas@localhost:5432/home_finances"

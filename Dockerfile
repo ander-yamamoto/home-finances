@@ -2,6 +2,8 @@ FROM python:3.12-slim
 
 # Copia o binário oficial do uv para a imagem
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+COPY alembic.ini .
+COPY alembic ./alembic
 
 WORKDIR /code
 
