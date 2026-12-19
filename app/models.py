@@ -89,7 +89,7 @@ class Lancamento(SQLModel, table=True):
 
     id: int | None = Field(default=None, primary_key=True)
     data: date = Field(index=True)
-    descricao: str = Field(max_length=200)
+    descricao: str = Field(default="", max_length=200)
     valor: Decimal = Field(max_digits=12, decimal_places=2)
     tipo: TipoLancamento = Field(index=True)
 
