@@ -87,6 +87,30 @@
     .tabela-lancamentos .col-pagamento {
       white-space: normal !important;
     }
+
+    .tabela-lancamentos th.sortable {
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+      transition: color 0.15s ease;
+    }
+
+    .tabela-lancamentos th.sortable:hover {
+      color: var(--text);
+    }
+
+    .tabela-lancamentos th.sortable .sort-icon {
+      display: inline-block;
+      margin-left: 0.25rem;
+      font-size: 0.75rem;
+      opacity: 0.45;
+    }
+
+    .tabela-lancamentos th.sortable.asc .sort-icon,
+    .tabela-lancamentos th.sortable.desc .sort-icon {
+      opacity: 1;
+      color: var(--green);
+    }
   }
 </style>
 
@@ -129,7 +153,7 @@
 
       <label>
         Descrição
-        <input type="text" name="descricao" placeholder="Ex.: Supermercado" required>
+        <input type="text" name="descricao" placeholder="Ex.: Supermercado">
       </label>
 
       <label>
@@ -159,14 +183,26 @@
 
   <div style="overflow-x: auto;">
     <table class="tabela-lancamentos" style="width: 100%; border-collapse: collapse;">
-      <thead>
+<thead>
         <tr style="text-align: left; border-bottom: 1px solid #e2e8f0; color: #64748b; font-size: 0.9rem;">
-          <th style="padding: 0.75rem 0.5rem;">Data</th>
-          <th style="padding: 0.75rem 0.5rem;">Item</th>
-          <th class="hide-mobile" style="padding: 0.75rem 0.5rem;">Categoria</th>
-          <th class="hide-mobile" style="padding: 0.75rem 0.5rem;">Descrição</th>
-          <th class="col-pagamento" style="padding: 0.75rem 0.5rem;">Pagamento</th>
-          <th style="padding: 0.75rem 0.5rem; text-align: right;">Valor</th>
+          <th class="sortable" data-col="0" data-type="date" style="padding: 0.75rem 0.5rem;">
+            Data <span class="sort-icon">↕</span>
+          </th>
+          <th class="sortable" data-col="1" data-type="text" style="padding: 0.75rem 0.5rem;">
+            Item <span class="sort-icon">↕</span>
+          </th>
+          <th class="sortable hide-mobile" data-col="2" data-type="text" style="padding: 0.75rem 0.5rem;">
+            Categoria <span class="sort-icon">↕</span>
+          </th>
+          <th class="sortable hide-mobile" data-col="3" data-type="text" style="padding: 0.75rem 0.5rem;">
+            Descrição <span class="sort-icon">↕</span>
+          </th>
+          <th class="sortable col-pagamento" data-col="4" data-type="text" style="padding: 0.75rem 0.5rem;">
+            Pagamento <span class="sort-icon">↕</span>
+          </th>
+          <th class="sortable" data-col="5" data-type="number" style="padding: 0.75rem 0.5rem; text-align: right;">
+            Valor <span class="sort-icon">↕</span>
+          </th>
           <th style="padding: 0.75rem 0.5rem; text-align: right;">Ações</th>
         </tr>
       </thead>
@@ -178,4 +214,75 @@
     </table>
   </div>
 </section>
+<script>
+  (function () {
+    const tbody = document.getElementById("tabela-lancamentos-body");
+    const headers = document.querySelectorAll(".tabela-lancamentos th.sortable");
+    let currentCol = null;
+    let currentDir = "asc";
+
+    function parseDateBR(text) {
+      const m = text.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+      return m ? `${m[3]}-${m[2]}-${m[1]}` : text.trim();
+    }
+
+    function parseBRL(text) {
+      // Converte "+ R$ 1.250,50" ou "- R$ 80,00" em número com sinal
+      const clean = text
+        .replace(/R\$/g, "")
+        .replace(/\s+/g, "")
+        .replace(/\./g, "")
+        .replace(",", ".");
+      const num = parseFloat(clean);
+      return isNaN(num) ? 0 : num;
+    }
+
+    headers.forEach((th) => {
+      th.addEventListener("click", () => {
+        const colIndex = parseInt(th.dataset.col, 10);
+        const type = th.dataset.type;
+
+        if (currentCol === colIndex) {
+          currentDir = currentDir === "asc" ? "desc" : "asc";
+        } else {
+          currentCol = colIndex;
+          currentDir = "asc";
+        }
+
+        // Atualiza indicadores visuais
+        headers.forEach((h) => {
+          h.classList.remove("asc", "desc");
+          const icon = h.querySelector(".sort-icon");
+          if (icon) icon.textContent = "↕";
+        });
+        th.classList.add(currentDir);
+        const activeIcon = th.querySelector(".sort-icon");
+        if (activeIcon) activeIcon.textContent = currentDir === "asc" ? "↑" : "↓";
+
+        // Ignora linhas em modo de edição inline se houver alguma aberta
+        const rows = Array.from(tbody.querySelectorAll("tr")).filter(
+          (tr) => !tr.classList.contains("lanc-edit-row")
+        );
+
+        rows.sort((a, b) => {
+          const textA = a.children[colIndex]?.innerText.trim() || "";
+          const textB = b.children[colIndex]?.innerText.trim() || "";
+          let cmp = 0;
+
+          if (type === "number") {
+            cmp = parseBRL(textA) - parseBRL(textB);
+          } else if (type === "date") {
+            cmp = parseDateBR(textA).localeCompare(parseDateBR(textB));
+          } else {
+            cmp = textA.localeCompare(textB, "pt-BR", { sensitivity: "base" });
+          }
+
+          return currentDir === "asc" ? cmp : -cmp;
+        });
+
+        rows.forEach((row) => tbody.appendChild(row));
+      });
+    });
+  })();
+</script>
 {% endblock %}

@@ -693,9 +693,9 @@ def criar_lancamento(
     session: SessionDep,
     data_lanc: Annotated[date, Form()],
     item_id: Annotated[int, Form()],
-    descricao: Annotated[str, Form()],
     modo_pagamento_id: Annotated[int, Form()],
     valor: Annotated[Decimal, Form()],
+    descricao: Annotated[str, Form()] = "",
 ):
     item = session.get(ItemOrcamento, item_id)
     if not item:
@@ -738,9 +738,9 @@ def atualizar_lancamento(
     lancamento_id: int,
     data_lanc: Annotated[date, Form()],
     item_id: Annotated[int, Form()],
-    descricao: Annotated[str, Form()],
     modo_pagamento_id: Annotated[int, Form()],
     valor: Annotated[Decimal, Form()],
+    descricao: Annotated[str, Form()] = "",
 ):
     lanc = session.get(Lancamento, lancamento_id)
     if not lanc:

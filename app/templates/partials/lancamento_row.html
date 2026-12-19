@@ -9,7 +9,7 @@
     {{ lanc.categoria.nome if lanc.categoria else "—" }}
   </td>
   <td class="hide-mobile" style="padding: 0.75rem 0.5rem; color: #475569;">
-    {{ lanc.descricao }}
+    {{ lanc.descricao or "-"}}
   </td>
   <td class="col-pagamento" style="padding: 0.75rem 0.5rem; white-space: nowrap;">
     {{ lanc.modo_pagamento.nome if lanc.modo_pagamento else "—" }}
