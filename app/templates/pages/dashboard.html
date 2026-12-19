@@ -13,124 +13,142 @@
     {% endwith %}
 </section>
 
-{# Cálculo do percentual consumido para os donut charts #}
-{% set pct_saidas = (resumo.saidas_reais / resumo.projecao_mensal * 100) if resumo.projecao_mensal > 0 else 0 %}
-{% set pct_clamped = pct_saidas if pct_saidas <= 100 else 100 %}
+{# Cálculos de porcentagem dos cards #}
+{% set pct_proj = (resumo.projecao_mensal / resumo.entradas * 100) if resumo.entradas > 0 else 0 %}
+{% set pct_proj_bar = pct_proj if pct_proj <= 100 else 100 %}
+{% set proj_ruim = (pct_proj > 100) or (resumo.entradas == 0 and resumo.projecao_mensal > 0) %}
 
-{% set pct_fixo = (resumo.fixo_projetado / resumo.entradas * 100) if resumo.entradas > 0 else 0 %}
-{% set pct_fixo_clamped = pct_fixo if pct_fixo <= 100 else 100 %}
+{% set pct_gastos = (resumo.saidas_reais / resumo.projecao_mensal * 100) if resumo.projecao_mensal > 0 else 0 %}
+{% set pct_gastos_bar = pct_gastos if pct_gastos <= 100 else 100 %}
+{% set gastos_ruim = (pct_gastos > 100) or (resumo.projecao_mensal == 0 and resumo.saidas_reais > 0) %}
+
+{% set pct_fixo = (resumo.fixo_reais / resumo.entradas * 100) if resumo.entradas > 0 else 0 %}
+{% set pct_fixo_bar = pct_fixo if pct_fixo <= 100 else 100 %}
+{% set fixo_ruim = (pct_fixo > 100) or (resumo.entradas == 0 and resumo.fixo_reais > 0) %}
+
+{% set saldo_ruim = resumo.saldo_operacional < 0 %}
 
 <section class="cards-grid">
-  <!-- Card 1: Orçamento (Entradas projetadas) -->
-  <div class="summary-card card-green">
-    <div class="card-icon-wrap icon-green">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/>
-        <path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/>
-        <path d="M18 12a2 2 0 0 0 0 4h4v-4z"/>
-      </svg>
+  <!-- Card 1: Projeção (Saídas projetadas / Entradas projetadas) -->
+  <div class="kpi-card {{ 'card-orange' if proj_ruim else 'card-green' }}">
+    <div class="kpi-top">
+      <div class="kpi-icon {{ 'icon-orange' if proj_ruim else 'icon-green' }}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/>
+          <path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/>
+          <path d="M18 12a2 2 0 0 0 0 4h4v-4z"/>
+        </svg>
+      </div>
+      <div class="kpi-head">
+        <span class="kpi-title">Projeção</span>
+        <span class="kpi-desc">Saídas / entradas prev.</span>
+      </div>
     </div>
-    <div class="card-body">
-      <span class="card-title">Orçamento</span>
-      <span class="card-sub">(Entradas projetadas)</span>
-      <strong class="card-amount text-green">
-        R$ {{ "{:,.2f}".format(resumo.entradas).replace(",", "X").replace(".", ",").replace("X", ".") }}
-      </strong>
+
+    <div class="kpi-bottom">
+      <div class="kpi-values">
+        <span class="kpi-val-main">R$ {{ resumo.projecao_mensal | brl }}</span>
+        <span class="kpi-val-sub">/ R$ {{ resumo.entradas | brl }}</span>
+      </div>
+      <svg viewBox="0 0 36 36" class="donut-svg" aria-label="{{ pct_proj | pct }}">
+        <path class="donut-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+        <path
+          class="donut-fill {{ 'donut-bad' if proj_ruim else 'donut-good' }}"
+          stroke-dasharray="{{ '%.1f'|format(pct_proj_bar) }}, 100"
+          d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+        />
+        <text x="18" y="20.35" class="donut-text">{{ pct_proj | pct }}</text>
+      </svg>
     </div>
   </div>
 
-  <!-- Card 2: Saídas (Efetuado / Projetado + Donut Chart) -->
-  <div class="summary-card card-orange card-saidas">
-    <div class="card-saidas-left">
-      <div class="card-saidas-top">
-        <div class="card-icon-wrap icon-orange">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="9" cy="21" r="1"/>
-            <circle cx="20" cy="21" r="1"/>
-            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
-          </svg>
-        </div>
-        <div class="card-body">
-          <span class="card-title">Saídas</span>
-        </div>
+  <!-- Card 2: Gastos (Gastos reais / Gastos projetados) -->
+  <div class="kpi-card {{ 'card-orange' if gastos_ruim else 'card-green' }}">
+    <div class="kpi-top">
+      <div class="kpi-icon {{ 'icon-orange' if gastos_ruim else 'icon-green' }}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="9" cy="21" r="1"/>
+          <circle cx="20" cy="21" r="1"/>
+          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+        </svg>
       </div>
-      <div class="card-saidas-ratio">
-        R$ {{ "{:,.2f}".format(resumo.saidas_reais).replace(",", "X").replace(".", ",").replace("X", ".") }}
-        <span class="ratio-sub">/ R$ {{ "{:,.2f}".format(resumo.projecao_mensal).replace(",", "X").replace(".", ",").replace("X", ".") }}</span>
+      <div class="kpi-head">
+        <span class="kpi-title">Gastos</span>
+        <span class="kpi-desc">Reais / projetados</span>
       </div>
     </div>
 
-    <div class="donut-wrap">
-      <svg viewBox="0 0 36 36" class="donut-svg" aria-label="{{ '%.1f'|format(pct_saidas)|replace('.', ',') }}% gasto">
+    <div class="kpi-bottom">
+      <div class="kpi-values">
+        <span class="kpi-val-main">R$ {{ resumo.saidas_reais | brl }}</span>
+        <span class="kpi-val-sub">/ R$ {{ resumo.projecao_mensal | brl }}</span>
+      </div>
+      <svg viewBox="0 0 36 36" class="donut-svg" aria-label="{{ pct_gastos | pct }}">
+        <path class="donut-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
         <path
-          class="donut-bg"
+          class="donut-fill {{ 'donut-bad' if gastos_ruim else 'donut-good' }}"
+          stroke-dasharray="{{ '%.1f'|format(pct_gastos_bar) }}, 100"
           d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
         />
-        <path
-          class="donut-fill {% if pct_saidas > 100 %}donut-danger{% endif %}"
-          stroke-dasharray="{{ '%.1f'|format(pct_clamped) }}, 100"
-          d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-        />
-        <text x="18" y="20.35" class="donut-text">
-          {{ "%.1f"|format(pct_saidas)|replace(".", ",") }}%
-        </text>
+        <text x="18" y="20.35" class="donut-text">{{ pct_gastos | pct }}</text>
       </svg>
-      <span class="donut-label">Já gastei</span>
     </div>
   </div>
 
-<!-- Card 3: Comprometimento Fixo (Fixo projetado / Entradas projetadas + Donut Chart) -->
-  <div class="summary-card card-orange card-saidas">
-    <div class="card-saidas-left">
-      <div class="card-saidas-top">
-        <div class="card-icon-wrap icon-orange">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-          </svg>
-        </div>
-        <div class="card-body">
-          <span class="card-title">Gastos Fixos</span>
-        </div>
+  <!-- Card 3: Gastos Fixos (Fixos reais / Entradas estimadas) -->
+  <div class="kpi-card {{ 'card-orange' if fixo_ruim else 'card-green' }}">
+    <div class="kpi-top">
+      <div class="kpi-icon {{ 'icon-orange' if fixo_ruim else 'icon-green' }}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
       </div>
-      <div class="card-saidas-ratio">
-        R$ {{ "{:,.2f}".format(resumo.fixo_projetado).replace(",", "X").replace(".", ",").replace("X", ".") }}
-        <span class="ratio-sub">/ R$ {{ "{:,.2f}".format(resumo.entradas).replace(",", "X").replace(".", ",").replace("X", ".") }}</span>
+      <div class="kpi-head">
+        <span class="kpi-title">Gastos Fixos</span>
+        <span class="kpi-desc">Fixos reais / entradas</span>
       </div>
     </div>
 
-    <div class="donut-wrap">
-      <svg viewBox="0 0 36 36" class="donut-svg" aria-label="{{ '%.1f'|format(pct_fixo)|replace('.', ',') }}% comprometido">
+    <div class="kpi-bottom">
+      <div class="kpi-values">
+        <span class="kpi-val-main">R$ {{ resumo.fixo_reais | brl }}</span>
+        <span class="kpi-val-sub">/ R$ {{ resumo.entradas | brl }}</span>
+      </div>
+      <svg viewBox="0 0 36 36" class="donut-svg" aria-label="{{ pct_fixo | pct }}">
+        <path class="donut-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
         <path
-          class="donut-bg"
+          class="donut-fill {{ 'donut-bad' if fixo_ruim else 'donut-good' }}"
+          stroke-dasharray="{{ '%.1f'|format(pct_fixo_bar) }}, 100"
           d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
         />
-        <path
-          class="donut-fill {% if pct_fixo > 100 %}donut-danger{% endif %}"
-          stroke-dasharray="{{ '%.1f'|format(pct_fixo_clamped) }}, 100"
-          d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-        />
-        <text x="18" y="20.35" class="donut-text">
-          {{ "%.1f"|format(pct_fixo)|replace(".", ",") }}%
-        </text>
+        <text x="18" y="20.35" class="donut-text">{{ pct_fixo | pct }}</text>
       </svg>
-      <span class="donut-label">Fixo</span>
     </div>
   </div>
 
-  <!-- Card 4: Saldo (Entradas - Saídas reais) -->
-  <div class="summary-card card-green">
-    <div class="card-icon-wrap icon-green-solid">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <line x1="12" y1="1" x2="12" y2="23"/>
-        <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
-      </svg>
+  <!-- Card 4: Saldo Real (Entradas reais - Saídas reais) -->
+  <div class="kpi-card {{ 'card-orange' if saldo_ruim else 'card-green' }}">
+    <div class="kpi-top">
+      <div class="kpi-icon {{ 'icon-orange' if saldo_ruim else 'icon-green-solid' }}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="1" x2="12" y2="23"/>
+          <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+        </svg>
+      </div>
+      <div class="kpi-head">
+        <span class="kpi-title">Saldo Real</span>
+        <span class="kpi-desc">Entradas − saídas reais</span>
+      </div>
     </div>
-    <div class="card-body">
-      <span class="card-title">Saldo</span>
-      <span class="card-sub">(Entradas - Saídas reais)</span>
-      <strong class="card-amount text-green">
-        R$ {{ "{:,.2f}".format(resumo.saldo_operacional).replace(",", "X").replace(".", ",").replace("X", ".") }}
+
+    <div class="kpi-bottom">
+      <div class="kpi-values">
+        <span class="kpi-val-main">R$ {{ resumo.entradas_reais | brl }}</span>
+        <span class="kpi-val-sub">− R$ {{ resumo.saidas_reais | brl }}</span>
+      </div>
+      <strong class="kpi-final {{ 'text-orange' if saldo_ruim else 'text-green' }}">
+        R$ {{ resumo.saldo_operacional | brl }}
       </strong>
     </div>
   </div>
@@ -160,56 +178,86 @@
 
   <div class="categorias-lista">
     {% for cat in categorias %}
+    {% set cat_sem_proj = (cat.projetado == 0 and cat.real > 0) %}
     {% set pct_real = (cat.real / cat.projetado * 100) if cat.projetado > 0 else 0 %}
-    {% set pct_bar = pct_real if pct_real <= 100 else 100 %}
-    {% set status = "alerta" if pct_real > 100 else ("atencao" if pct_real >= 80 else "normal") %}
-    <div class="categoria-row">
-      <div class="cat-info">
-        <span class="cat-icon">
-          {% if "Moradia" in cat.nome %}
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0072B2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-              <polyline points="9 22 9 12 15 12 15 22"/>
-            </svg>
-          {% elif "Mercado" in cat.nome %}
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#009E73" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
-              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
-            </svg>
-          {% elif "Transporte" in cat.nome %}
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="11" width="18" height="7" rx="2"/>
-              <path d="M5 11l2-5h10l2 5"/>
-              <circle cx="7.5" cy="18.5" r="1.5"/><circle cx="16.5" cy="18.5" r="1.5"/>
-            </svg>
-          {% elif "Pet" in cat.nome %}
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#009E73" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="14" r="3"/>
-              <circle cx="7" cy="9" r="1.5"/><circle cx="17" cy="9" r="1.5"/>
-              <circle cx="10" cy="6" r="1.5"/><circle cx="14" cy="6" r="1.5"/>
-            </svg>
-          {% else %}
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D55E00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 21 12 17.77 5.82 21 7 14.14l-5-4.87 6.91-1.01L12 2z"/>
-            </svg>
-          {% endif %}
+    {% set pct_bar = 100 if cat_sem_proj else (pct_real if pct_real <= 100 else 100) %}
+    {% set status = "alerta" if (cat_sem_proj or pct_real > 100) else ("atencao" if pct_real >= 80 else "normal") %}
+    <details class="categoria-accordion">
+      <summary class="categoria-row categoria-summary">
+        <div class="cat-info">
+          <span class="cat-icon">
+            {% if "Moradia" in cat.nome %}
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0072B2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                <polyline points="9 22 9 12 15 12 15 22"/>
+              </svg>
+            {% elif "Mercado" in cat.nome %}
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#009E73" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+              </svg>
+            {% elif "Transporte" in cat.nome %}
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="7" rx="2"/>
+                <path d="M5 11l2-5h10l2 5"/>
+                <circle cx="7.5" cy="18.5" r="1.5"/><circle cx="16.5" cy="18.5" r="1.5"/>
+              </svg>
+            {% elif "Pet" in cat.nome %}
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#009E73" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="14" r="3"/>
+                <circle cx="7" cy="9" r="1.5"/><circle cx="17" cy="9" r="1.5"/>
+                <circle cx="10" cy="6" r="1.5"/><circle cx="14" cy="6" r="1.5"/>
+              </svg>
+            {% else %}
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D55E00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 21 12 17.77 5.82 21 7 14.14l-5-4.87 6.91-1.01L12 2z"/>
+              </svg>
+            {% endif %}
+          </span>
+          <span class="cat-name">{{ cat.nome }}</span>
+          <span class="cat-chevron" aria-hidden="true">▾</span>
+        </div>
+
+        <div class="cat-values">
+          <span class="val-real">R$ {{ cat.real | brl }}</span>
+          <span class="val-proj">R$ {{ cat.projetado | brl }}</span>
+        </div>
+
+        <div class="progress-bar">
+          <div class="progress-fill {{ status }}" style="width: {{ '%.1f'|format(pct_bar) }}%;"></div>
+        </div>
+
+        <span class="pct-badge {{ status }}">
+          {% if cat_sem_proj %}∞{% else %}{{ pct_real | pct }}{% endif %}
         </span>
-        <span class="cat-name">{{ cat.nome }}</span>
-      </div>
+      </summary>
 
-      <div class="cat-values">
-        <span class="val-real">R$ {{ "{:,.2f}".format(cat.real).replace(",", "X").replace(".", ",").replace("X", ".") }}</span>
-        <span class="val-proj">R$ {{ "{:,.2f}".format(cat.projetado).replace(",", "X").replace(".", ",").replace("X", ".") }}</span>
-      </div>
+      <div class="cat-itens-lista">
+        {% for item in cat.itens %}
+          {% set item_sem_proj = (item.projetado == 0 and item.real > 0) %}
+          {% set item_pct = (item.real / item.projetado * 100) if item.projetado > 0 else 0 %}
+          {% set item_bar = 100 if item_sem_proj else (item_pct if item_pct <= 100 else 100) %}
+          {% set item_status = "alerta" if (item_sem_proj or item_pct > 100) else ("atencao" if item_pct >= 80 else "normal") %}
+          <div class="item-row">
+            <span class="item-name">{{ item.nome }}</span>
 
-      <div class="progress-bar">
-        <div class="progress-fill {{ status }}" style="width: {{ '%.1f'|format(pct_bar) }}%;"></div>
-      </div>
+            <div class="cat-values">
+              <span class="val-real">R$ {{ item.real | brl }}</span>
+              <span class="val-proj">R$ {{ item.projetado | brl }}</span>
+            </div>
 
-      <span class="pct-badge {{ status }}">
-        {{ "%.1f"|format(pct_real)|replace(".", ",") }}%
-      </span>
-    </div>
+            <div class="progress-bar progress-bar-labeled">
+              <div class="progress-fill {{ item_status }}" style="width: {{ '%.1f'|format(item_bar) }}%;"></div>
+              <span class="progress-label">
+                {% if item_sem_proj %}∞{% else %}{{ item_pct | pct }}{% endif %}
+              </span>
+            </div>
+          </div>
+        {% else %}
+          <p class="cat-itens-empty">Nenhum item projetado ou lançado nesta categoria.</p>
+        {% endfor %}
+      </div>
+    </details>
     {% endfor %}
   </div>
 

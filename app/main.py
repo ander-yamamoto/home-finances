@@ -174,6 +174,8 @@ def dashboard(
     total_projetado = Decimal("0.00")
     fixo_projetado = Decimal("0.00")
     projetado_por_categoria: dict[int, Decimal] = {}
+    projetado_por_item: dict[tuple[int, int], Decimal] = {}
+    nomes_itens: dict[int, str] = {}
 
     for proj_item, item_orc in itens_proj:
         if item_orc.tipo == TipoLancamento.ENTRADA:
@@ -186,14 +188,17 @@ def dashboard(
                 projetado_por_categoria.get(item_orc.categoria_id, Decimal("0.00"))
                 + proj_item.valor_mensal
             )
-
-    # Lançamentos realizados no mês
-    # ano, mes_num = map(int, mes.split("-"))
-    # data_inicio = date(ano, mes_num, 1)
-    # data_fim = date(ano + 1, 1, 1) if mes_num == 12 else date(ano, mes_num + 1, 1)
+            chave_item = (item_orc.categoria_id, item_orc.id)
+            projetado_por_item[chave_item] = (
+                projetado_por_item.get(chave_item, Decimal("0.00"))
+                + proj_item.valor_mensal
+            )
+            nomes_itens[item_orc.id] = item_orc.nome
 
     lancamentos_db = session.exec(
-        select(Lancamento).where(
+        select(Lancamento)
+        .options(joinedload(Lancamento.item))
+        .where(
             Lancamento.data >= data_inicio,
             Lancamento.data < data_fim,
         )
@@ -207,14 +212,32 @@ def dashboard(
         (item.valor for item in lancamentos_db if item.tipo == TipoLancamento.SAIDA),
         Decimal("0.00"),
     )
+    fixo_reais = sum(
+        (
+            item.valor
+            for item in lancamentos_db
+            if item.tipo == TipoLancamento.SAIDA
+            and item.item is not None
+            and item.item.classificacao == ClassificacaoGasto.FIXO
+        ),
+        Decimal("0.00"),
+    )
     saldo = total_entradas - total_saidas
 
     gasto_por_categoria: dict[int, Decimal] = {}
-    for item in lancamentos_db:
-        if item.tipo == TipoLancamento.SAIDA and item.categoria_id is not None:
-            gasto_por_categoria[item.categoria_id] = (
-                gasto_por_categoria.get(item.categoria_id, Decimal("0.00")) + item.valor
+    gasto_por_item: dict[tuple[int, int], Decimal] = {}
+    for lanc in lancamentos_db:
+        if lanc.tipo == TipoLancamento.SAIDA and lanc.categoria_id is not None:
+            gasto_por_categoria[lanc.categoria_id] = (
+                gasto_por_categoria.get(lanc.categoria_id, Decimal("0.00")) + lanc.valor
             )
+            if lanc.item_id is not None:
+                chave_item = (lanc.categoria_id, lanc.item_id)
+                gasto_por_item[chave_item] = (
+                    gasto_por_item.get(chave_item, Decimal("0.00")) + lanc.valor
+                )
+                if lanc.item is not None:
+                    nomes_itens.setdefault(lanc.item_id, lanc.item.nome)
 
     # Lista de categorias de saída para as barras
     categorias_db = session.exec(
@@ -223,22 +246,43 @@ def dashboard(
         .order_by(Categoria.id)
     ).all()
 
-    categorias_resumo = [
-        {
-            "nome": cat.nome,
-            "real": gasto_por_categoria.get(cat.id, Decimal("0.00")),
-            "projetado": projetado_por_categoria.get(cat.id, Decimal("0.00")),
-        }
-        for cat in categorias_db
-    ]
+    todas_chaves_itens = set(projetado_por_item.keys()) | set(gasto_por_item.keys())
+
+    categorias_resumo = []
+    for cat in categorias_db:
+        itens_cat = []
+        for cat_id, item_id in todas_chaves_itens:
+            if cat_id != cat.id:
+                continue
+            real_item = gasto_por_item.get((cat_id, item_id), Decimal("0.00"))
+            proj_item_val = projetado_por_item.get((cat_id, item_id), Decimal("0.00"))
+            itens_cat.append(
+                {
+                    "nome": nomes_itens.get(item_id, "Sem item"),
+                    "real": real_item,
+                    "projetado": proj_item_val,
+                }
+            )
+        itens_cat.sort(key=lambda x: x["nome"].lower())
+
+        categorias_resumo.append(
+            {
+                "nome": cat.nome,
+                "real": gasto_por_categoria.get(cat.id, Decimal("0.00")),
+                "projetado": projetado_por_categoria.get(cat.id, Decimal("0.00")),
+                "itens": itens_cat,
+            }
+        )
 
     resumo = {
         "mes_referencia": mes,
-        "entradas": entradas_projetadas,
-        "saidas_reais": total_saidas,
-        "projecao_mensal": total_projetado,
+        "entradas": entradas_projetadas,  # Entradas projetadas
+        "entradas_reais": total_entradas,  # Entradas reais
+        "saidas_reais": total_saidas,  # Saídas reais
+        "projecao_mensal": total_projetado,  # Saídas projetadas
         "fixo_projetado": fixo_projetado,
-        "saldo_operacional": saldo,
+        "fixo_reais": fixo_reais,  # Gastos fixos reais
+        "saldo_operacional": saldo,  # Entradas reais - Saídas reais
     }
 
     return templates.TemplateResponse(
