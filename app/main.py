@@ -7,7 +7,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import joinedload
-from sqlmodel import Session, select
+from sqlmodel import Session, select, update
 
 from app.config import settings
 from app.database import get_session
@@ -981,6 +981,9 @@ def atualizar_item_orcamento(
     if not item:
         raise HTTPException(status_code=404, detail="Item não encontrado")
 
+    categoria_mudou = item.categoria_id != categoria_id
+    tipo_mudou = item.tipo != tipo
+
     item.nome = nome.strip()
     item.categoria_id = categoria_id
     item.tipo = tipo
@@ -988,6 +991,14 @@ def atualizar_item_orcamento(
     item.is_anual = is_anual
     item.ativo = ativo
     session.add(item)
+
+    if categoria_mudou or tipo_mudou:
+        session.exec(
+            update(Lancamento)
+            .where(Lancamento.item_id == item.id)
+            .values(categoria_id=categoria_id, tipo=tipo)
+        )
+
     session.commit()
 
     item_completo = session.exec(
