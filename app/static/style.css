@@ -1214,3 +1214,46 @@ body {
   height: 64px;
   flex-shrink: 0;
 }
+
+/* Coluna do balanço (Proj. - Real) em categorias e itens */
+.categoria-row {
+  grid-template-columns: 190px 110px 1fr 115px;
+}
+
+.item-row {
+  grid-template-columns: 165px 110px 1fr 115px;
+}
+
+.balanco-badge {
+  white-space: nowrap;
+  font-size: 0.78rem;
+  min-width: 100px;
+}
+
+@media (max-width: 900px) {
+  .categoria-row {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "info values"
+      "bar badge";
+    gap: 0.5rem 0.75rem;
+  }
+
+  .categoria-row .balanco-badge {
+    grid-area: badge;
+    justify-self: end;
+  }
+
+  .item-row {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "iname ivalues"
+      "ibar ibadge";
+    gap: 0.35rem 0.75rem;
+  }
+
+  .item-row .balanco-badge {
+    grid-area: ibadge;
+    justify-self: end;
+  }
+}
