@@ -116,11 +116,39 @@
     white-space: nowrap;
   }
 
+  .proj-edit-controls input[type="number"] {
+    width: 110px;
+    min-width: 0;
+    height: 34px;
+    padding: 0 0.5rem;
+    margin: 0;
+    font-family: inherit;
+    font-size: 0.875rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--text);
+  }
+
   @media (max-width: 600px) {
     [id^="projecao-cat-itens-"] {
       padding-left: 0.35rem !important;
     }
+    .proj-edit-controls input[type="number"] {
+      flex: 1 1 auto;
+      width: auto;
+    }
+    .proj-edit-row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .proj-edit-controls {
+      width: 100%;
+    }
   }
+
+
+  
 </style>
 
 <section class="page-header">

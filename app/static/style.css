@@ -1381,3 +1381,45 @@ body {
   gap: 0.5rem;
   margin-top: 0.35rem;
 }
+
+@media (max-width: 600px) {
+  .page-header {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    width: 100%;
+  }
+
+  .page-header > div {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: left;
+  }
+
+  .page-header h2 {
+    font-size: 1.2rem;
+    line-height: 1.2;
+    margin: 0;
+    text-align: left;
+  }
+
+  .page-header .subtitle {
+    display: none;
+  }
+
+  .page-header .month-selector {
+    flex: 0 0 auto;
+    padding: 0.4rem 0.65rem;
+    gap: 0.35rem;
+    margin: 0;
+  }
+
+  .page-header .month-selector select {
+    width: auto;
+    font-size: 0.85rem;
+    text-align: left;
+  }
+}

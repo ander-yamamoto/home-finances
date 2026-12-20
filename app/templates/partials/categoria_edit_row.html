@@ -1,6 +1,7 @@
+{% from "partials/icone_picker.html" import icone_picker %}
 <form
   id="categoria-{{ cat.id }}"
-  class="config-edit-row"
+  class="config-edit-row config-edit-cat"
   hx-put="/configuracoes/categorias/{{ cat.id }}"
   hx-target="#categoria-{{ cat.id }}"
   hx-swap="outerHTML"
@@ -13,6 +14,7 @@
       title="Cor da categoria"
       aria-label="Cor da categoria"
     >
+{{ icone_picker(icones_categoria, cat.icone, 'icone-picker-edit-' ~ cat.id) }}
     <input
       type="text"
       name="nome"

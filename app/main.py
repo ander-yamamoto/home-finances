@@ -22,6 +22,29 @@ from app.models import (
     TipoLancamento,
 )
 
+ICONES_CATEGORIA = [
+    ("tag", "Etiqueta (Padrão)"),
+    ("home", "Casa / Moradia"),
+    ("cart", "Mercado / Compras"),
+    ("car", "Transporte / Carro"),
+    ("paw", "Pet"),
+    ("heart", "Saúde / Cuidados"),
+    ("pill", "Farmácia / Pílula"),
+    ("cross", "Saúde / Cruz"),
+    ("umbrella", "Lazer / Praia"),
+    ("utensils", "Alimentação / Restaurante"),
+    ("credit-card", "Cartões"),
+    ("book", "Educação / Ferramentas"),
+    ("briefcase", "Trabalho / Entradas"),
+    ("zap", "Energia / Contas"),
+    ("wifi", "Internet / Telefone"),
+    ("plane", "Viagens"),
+    ("music", "Assinaturas / Streaming"),
+    ("gift", "Presentes"),
+    ("wallet", "Poupança / Investimentos"),
+    ("star", "Outros"),
+]
+
 SessionDep = Annotated[Session, Depends(get_session)]
 
 app = FastAPI(title=settings.app_name, version=settings.app_version)
@@ -30,6 +53,7 @@ app.mount("/static", StaticFiles(directory="app/static"), name="static")
 templates = Jinja2Templates(directory="app/templates")
 templates.env.globals["app_name"] = settings.app_name
 templates.env.globals["version"] = settings.app_version
+templates.env.globals["environment"] = settings.environment
 
 
 def format_brl(valor: Decimal | float) -> str:
@@ -72,7 +96,6 @@ def _calcular_serie_balanco(
         )
     ).all()
 
-    # Monta a lista de meses (YYYY-MM) no intervalo
     meses: list[str] = []
     ano_cur, mes_cur = data_inicio.year, data_inicio.month
     while (ano_cur, mes_cur) < (data_fim.year, data_fim.month):
@@ -239,7 +262,6 @@ def dashboard(
                 if lanc.item is not None:
                     nomes_itens.setdefault(lanc.item_id, lanc.item.nome)
 
-    # Lista de categorias de saída para as barras
     categorias_db = session.exec(
         select(Categoria)
         .where(Categoria.ativa.is_(True), Categoria.nome != "Entradas")
@@ -268,6 +290,8 @@ def dashboard(
         categorias_resumo.append(
             {
                 "nome": cat.nome,
+                "icone": cat.icone,
+                "cor": cat.cor,
                 "real": gasto_por_categoria.get(cat.id, Decimal("0.00")),
                 "projetado": projetado_por_categoria.get(cat.id, Decimal("0.00")),
                 "itens": itens_cat,
@@ -276,13 +300,13 @@ def dashboard(
 
     resumo = {
         "mes_referencia": mes,
-        "entradas": entradas_projetadas,  # Entradas projetadas
-        "entradas_reais": total_entradas,  # Entradas reais
-        "saidas_reais": total_saidas,  # Saídas reais
-        "projecao_mensal": total_projetado,  # Saídas projetadas
+        "entradas": entradas_projetadas,
+        "entradas_reais": total_entradas,
+        "saidas_reais": total_saidas,
+        "projecao_mensal": total_projetado,
         "fixo_projetado": fixo_projetado,
-        "fixo_reais": fixo_reais,  # Gastos fixos reais
-        "saldo_operacional": saldo,  # Entradas reais - Saídas reais
+        "fixo_reais": fixo_reais,
+        "saldo_operacional": saldo,
     }
 
     return templates.TemplateResponse(
@@ -299,42 +323,6 @@ def dashboard(
     )
 
 
-@app.get("/lancamentos/novo/modal", response_class=HTMLResponse)
-def novo_lancamento_modal(
-    request: Request,
-    session: SessionDep,
-    mes: str = "2026-12",
-):
-    mes, ano, mes_num, data_inicio, _ = _parse_mes(mes)
-    hoje_dt = date.today()
-    data_padrao = (
-        hoje_dt.isoformat()
-        if (hoje_dt.year == ano and hoje_dt.month == mes_num)
-        else data_inicio.isoformat()
-    )
-    itens_orcamento = session.exec(
-        select(ItemOrcamento)
-        .options(joinedload(ItemOrcamento.categoria))
-        .where(ItemOrcamento.ativo.is_(True))
-        .order_by(ItemOrcamento.nome)
-    ).all()
-    modos_pagamento = session.exec(
-        select(ModoPagamento)
-        .where(ModoPagamento.ativo.is_(True))
-        .order_by(ModoPagamento.nome)
-    ).all()
-    return templates.TemplateResponse(
-        request,
-        "partials/lancamento_modal.html",
-        {
-            "lanc": None,
-            "data_padrao": data_padrao,
-            "itens_orcamento": itens_orcamento,
-            "modos_pagamento": modos_pagamento,
-        },
-    )
-
-
 @app.get("/projecoes", response_class=HTMLResponse)
 def projecoes(
     request: Request,
@@ -346,7 +334,6 @@ def projecoes(
         select(ProjecaoMensal).where(ProjecaoMensal.mes_referencia == mes)
     ).first()
 
-    # Busca todos os itens projetados do mês junto com as definições de ItemOrcamento
     itens_proj = (
         session.exec(
             select(ProjecaoItem, ItemOrcamento)
@@ -362,6 +349,7 @@ def projecoes(
     itens_entradas: list[dict] = []
     total_projetado = Decimal("0.00")
     total_provisoes = Decimal("0.00")
+    total_fixos_projetado = Decimal("0.00")
     itens_por_categoria: dict[int, list[dict]] = {}
     total_por_categoria: dict[int, Decimal] = {}
 
@@ -383,6 +371,8 @@ def projecoes(
         total_projetado += proj_item.valor_mensal
         if item_orc.is_anual:
             total_provisoes += proj_item.valor_mensal
+        if item_orc.classificacao == ClassificacaoGasto.FIXO:
+            total_fixos_projetado += proj_item.valor_mensal
 
         cat_id = item_orc.categoria_id
         total_por_categoria[cat_id] = (
@@ -433,6 +423,7 @@ def projecoes(
         "entradas_previstas": entradas_previstas,
         "total_projetado": total_projetado,
         "total_provisoes": total_provisoes,
+        "total_fixos_projetado": total_fixos_projetado,
         "saldo_projetado": entradas_previstas - total_projetado,
         "categorias": categorias_agrupadas,
         "itens_entradas": itens_entradas,
@@ -476,6 +467,7 @@ def _calcular_resumo_projecao(
     entradas_previstas = Decimal("0.00")
     total_projetado = Decimal("0.00")
     total_provisoes = Decimal("0.00")
+    total_fixos_projetado = Decimal("0.00")
     total_categoria = Decimal("0.00")
 
     for proj_item, item_orc in itens_proj:
@@ -486,6 +478,8 @@ def _calcular_resumo_projecao(
         total_projetado += proj_item.valor_mensal
         if item_orc.is_anual:
             total_provisoes += proj_item.valor_mensal
+        if item_orc.classificacao == ClassificacaoGasto.FIXO:
+            total_fixos_projetado += proj_item.valor_mensal
         if item_orc.categoria_id == categoria_id:
             total_categoria += proj_item.valor_mensal
 
@@ -493,6 +487,7 @@ def _calcular_resumo_projecao(
         "entradas_previstas": entradas_previstas,
         "total_projetado": total_projetado,
         "total_provisoes": total_provisoes,
+        "total_fixos_projetado": total_fixos_projetado,
         "saldo_projetado": entradas_previstas - total_projetado,
         "total_categoria": total_categoria,
     }
@@ -577,7 +572,6 @@ def criar_projecao_item(
     if not item_orc:
         raise HTTPException(status_code=404, detail="Item de orçamento não encontrado")
 
-    # Cria a projeção do mês automaticamente se ainda não existir
     projecao = session.exec(
         select(ProjecaoMensal).where(ProjecaoMensal.mes_referencia == mes)
     ).first()
@@ -622,7 +616,6 @@ def criar_projecao_item(
         f'<strong id="projecao-cat-total-{item_orc.categoria_id}" hx-swap-oob="true">'
         f"R$ {format_brl(resumo['total_categoria'])}</strong>"
     )
-    # Envolve o item em um container OOB para anexar na categoria correta
     container_id = (
         "projecao-entradas-itens"
         if item_orc.tipo == TipoLancamento.ENTRADA
@@ -662,9 +655,9 @@ def _calcular_resumo_mes(session: SessionDep, mes: str) -> dict:
     data_fim = date(ano + 1, 1, 1) if mes_num == 12 else date(ano, mes_num + 1, 1)
 
     lancamentos_mes = session.exec(
-        select(Lancamento).where(
-            Lancamento.data >= data_inicio, Lancamento.data < data_fim
-        )
+        select(Lancamento)
+        .options(joinedload(Lancamento.item))
+        .where(Lancamento.data >= data_inicio, Lancamento.data < data_fim)
     ).all()
 
     total_entradas = sum(
@@ -675,9 +668,48 @@ def _calcular_resumo_mes(session: SessionDep, mes: str) -> dict:
         (item.valor for item in lancamentos_mes if item.tipo == TipoLancamento.SAIDA),
         Decimal("0.00"),
     )
+    total_fixos_reais = sum(
+        (
+            item.valor
+            for item in lancamentos_mes
+            if item.tipo == TipoLancamento.SAIDA
+            and item.item is not None
+            and item.item.classificacao == ClassificacaoGasto.FIXO
+        ),
+        Decimal("0.00"),
+    )
+
+    projecao = session.exec(
+        select(ProjecaoMensal).where(ProjecaoMensal.mes_referencia == mes)
+    ).first()
+    itens_proj = (
+        session.exec(
+            select(ProjecaoItem, ItemOrcamento)
+            .join(ItemOrcamento, ProjecaoItem.item_id == ItemOrcamento.id)
+            .where(ProjecaoItem.projecao_id == projecao.id)
+        ).all()
+        if projecao
+        else []
+    )
+    entradas_previstas = sum(
+        (p.valor_mensal for p, o in itens_proj if o.tipo == TipoLancamento.ENTRADA),
+        Decimal("0.00"),
+    )
+    total_provisoes = sum(
+        (
+            p.valor_mensal
+            for p, o in itens_proj
+            if o.tipo == TipoLancamento.SAIDA and o.is_anual
+        ),
+        Decimal("0.00"),
+    )
+
     return {
         "total_entradas": total_entradas,
         "total_saidas": total_saidas,
+        "total_fixos_reais": total_fixos_reais,
+        "entradas_previstas": entradas_previstas,
+        "total_provisoes": total_provisoes,
         "saldo": total_entradas - total_saidas,
         "total_registros": len(lancamentos_mes),
     }
@@ -689,16 +721,7 @@ def lancamentos(
     session: SessionDep,
     mes: str = "2026-12",
 ):
-    try:
-        ano, mes_num = map(int, mes.split("-"))
-        data_inicio = date(ano, mes_num, 1)
-    except ValueError:
-        hoje_dt = date.today()
-        ano, mes_num = hoje_dt.year, hoje_dt.month
-        mes = f"{ano:04d}-{mes_num:02d}"
-        data_inicio = date(ano, mes_num, 1)
-
-    data_fim = date(ano + 1, 1, 1) if mes_num == 12 else date(ano, mes_num + 1, 1)
+    mes, ano, mes_num, data_inicio, data_fim = _parse_mes(mes)
 
     lancamentos_db = session.exec(
         select(Lancamento)
@@ -711,14 +734,7 @@ def lancamentos(
         .order_by(Lancamento.data.desc(), Lancamento.id.desc())
     ).all()
 
-    total_entradas = sum(
-        (item.valor for item in lancamentos_db if item.tipo == TipoLancamento.ENTRADA),
-        Decimal("0.00"),
-    )
-    total_saidas = sum(
-        (item.valor for item in lancamentos_db if item.tipo == TipoLancamento.SAIDA),
-        Decimal("0.00"),
-    )
+    resumo_mes = _calcular_resumo_mes(session, mes)
 
     itens_orcamento = session.exec(
         select(ItemOrcamento)
@@ -743,9 +759,7 @@ def lancamentos(
         "mes_referencia": mes,
         "data_padrao": data_padrao,
         "lancamentos": lancamentos_db,
-        "total_entradas": total_entradas,
-        "total_saidas": total_saidas,
-        "saldo": total_entradas - total_saidas,
+        **resumo_mes,
         "itens_orcamento": itens_orcamento,
         "modos_pagamento": modos_pagamento,
     }
@@ -765,6 +779,42 @@ def _get_lancamento_completo(session: SessionDep, lancamento_id: int) -> Lancame
     if not lanc:
         raise HTTPException(status_code=404, detail="Lançamento não encontrado")
     return lanc
+
+
+@app.get("/lancamentos/novo/modal", response_class=HTMLResponse)
+def novo_lancamento_modal(
+    request: Request,
+    session: SessionDep,
+    mes: str = "2026-12",
+):
+    mes, ano, mes_num, data_inicio, _ = _parse_mes(mes)
+    hoje_dt = date.today()
+    data_padrao = (
+        hoje_dt.isoformat()
+        if (hoje_dt.year == ano and hoje_dt.month == mes_num)
+        else data_inicio.isoformat()
+    )
+    itens_orcamento = session.exec(
+        select(ItemOrcamento)
+        .options(joinedload(ItemOrcamento.categoria))
+        .where(ItemOrcamento.ativo.is_(True))
+        .order_by(ItemOrcamento.nome)
+    ).all()
+    modos_pagamento = session.exec(
+        select(ModoPagamento)
+        .where(ModoPagamento.ativo.is_(True))
+        .order_by(ModoPagamento.nome)
+    ).all()
+    return templates.TemplateResponse(
+        request,
+        "partials/lancamento_modal.html",
+        {
+            "lanc": None,
+            "data_padrao": data_padrao,
+            "itens_orcamento": itens_orcamento,
+            "modos_pagamento": modos_pagamento,
+        },
+    )
 
 
 @app.post("/lancamentos", response_class=HTMLResponse)
@@ -798,6 +848,10 @@ def criar_lancamento(
     mes = f"{data_lanc.year:04d}-{data_lanc.month:02d}"
     resumo = _calcular_resumo_mes(session, mes)
 
+    current_url = request.headers.get("HX-Current-URL", "")
+    if current_url and "/lancamentos" not in current_url:
+        return HTMLResponse(content="", headers={"HX-Refresh": "true"})
+
     row_html = templates.get_template("partials/lancamento_row.html").render(
         {"request": request, "lanc": lanc}
     )
@@ -808,10 +862,6 @@ def criar_lancamento(
         f'<span id="contador-lancamentos" class="subtitle" hx-swap-oob="true">'
         f"{resumo['total_registros']} registro(s)</span>"
     )
-    current_url = request.headers.get("HX-Current-URL", "")
-    if current_url and "/lancamentos" not in current_url:
-        return HTMLResponse(content="", headers={"HX-Refresh": "true"})
-
     return HTMLResponse(content=row_html + cards_html + contador_html)
 
 
@@ -941,6 +991,7 @@ def configuracoes(request: Request, session: SessionDep, mes: str | None = None)
             "categorias": categorias,
             "modos_pagamento": modos_pagamento,
             "itens_orcamento": itens_orcamento,
+            "icones_categoria": ICONES_CATEGORIA,  # <-- adicione esta linha
         },
     )
 
@@ -1068,8 +1119,9 @@ def criar_categoria(
     session: SessionDep,
     nome: Annotated[str, Form()],
     cor: Annotated[str, Form()] = "#0072B2",
+    icone: Annotated[str, Form()] = "tag",
 ):
-    nova = Categoria(nome=nome.strip(), icone="tag", cor=cor, ativa=True)
+    nova = Categoria(nome=nome.strip(), icone=icone, cor=cor, ativa=True)
     session.add(nova)
     session.commit()
     session.refresh(nova)
@@ -1094,7 +1146,9 @@ def editar_categoria_form(request: Request, session: SessionDep, cat_id: int):
     if not cat:
         raise HTTPException(status_code=404, detail="Categoria não encontrada")
     return templates.TemplateResponse(
-        request, "partials/categoria_edit_row.html", {"cat": cat}
+        request,
+        "partials/categoria_edit_row.html",
+        {"cat": cat, "icones_categoria": ICONES_CATEGORIA},
     )
 
 
@@ -1105,6 +1159,7 @@ def atualizar_categoria(
     cat_id: int,
     nome: Annotated[str, Form()],
     cor: Annotated[str, Form()] = "#0072B2",
+    icone: Annotated[str, Form()] = "tag",
     ativa: Annotated[bool, Form()] = False,
 ):
     cat = session.get(Categoria, cat_id)
@@ -1112,6 +1167,7 @@ def atualizar_categoria(
         raise HTTPException(status_code=404, detail="Categoria não encontrada")
     cat.nome = nome.strip()
     cat.cor = cor
+    cat.icone = icone
     cat.ativa = ativa
     session.add(cat)
     session.commit()
