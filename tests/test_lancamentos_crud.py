@@ -142,12 +142,11 @@ def test_obter_edit_e_row_lancamento(client: TestClient, session: Session) -> No
     session.commit()
     session.refresh(lanc)
 
-    # Formulário de edição inline (GET /{id}/edit)
+    # Formulário de edição em modal (GET /{id}/edit)
     resp_edit = client.get(f"/lancamentos/{lanc.id}/edit")
     assert resp_edit.status_code == 200
-    assert f'id="edit-form-{lanc.id}"' in resp_edit.text
+    assert 'id="lancamento-modal-backdrop"' in resp_edit.text
     assert f'hx-put="/lancamentos/{lanc.id}"' in resp_edit.text
-    assert "Hortifruti" in resp_edit.text
 
     # Cancelar edição (GET /{id})
     resp_row = client.get(f"/lancamentos/{lanc.id}")

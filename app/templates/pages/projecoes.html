@@ -68,6 +68,7 @@
   }
 
   @media (max-width: 600px) {
+    
     .form-projecao {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     }
@@ -78,6 +79,46 @@
 
     .form-projecao button[type="submit"] {
       width: 100%;
+    }
+  }
+
+  .proj-item-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.35rem 0;
+    font-size: 0.875rem;
+    line-height: 1.25;
+    border-bottom: 1px solid #f8fafc;
+  }
+
+  .proj-item-info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .proj-item-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+
+  .proj-item-right {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 600px) {
+    [id^="projecao-cat-itens-"] {
+      padding-left: 0.35rem !important;
     }
   }
 </style>

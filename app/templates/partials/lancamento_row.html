@@ -1,6 +1,7 @@
 <tr id="lancamento-{{ lanc.id }}" style="border-bottom: 1px solid #f1f5f9;">
   <td style="padding: 0.75rem 0.5rem; white-space: nowrap;">
-    {{ lanc.data.strftime("%d/%m/%Y") }}
+    <span class="date-full">{{ lanc.data.strftime("%d/%m/%Y") }}</span>
+    <span class="date-short">{{ lanc.data.strftime("%d/%m") }}</span>
   </td>
   <td style="padding: 0.75rem 0.5rem; font-weight: 500;">
     {{ lanc.item.nome if lanc.item else "—" }}
@@ -11,7 +12,7 @@
   <td class="hide-mobile" style="padding: 0.75rem 0.5rem; color: #475569;">
     {{ lanc.descricao or "-"}}
   </td>
-  <td class="col-pagamento" style="padding: 0.75rem 0.5rem; white-space: nowrap;">
+  <td class="col-pagamento hide-mobile" style="padding: 0.75rem 0.5rem; white-space: nowrap;">
     {{ lanc.modo_pagamento.nome if lanc.modo_pagamento else "—" }}
   </td>
   <td
@@ -27,8 +28,8 @@
       aria-label="Editar lançamento"
       style="padding: 0.3rem; margin: 0 0.25rem 0 0; width: auto; display: inline-flex; align-items: center; justify-content: center; border-color: transparent;"
       hx-get="/lancamentos/{{ lanc.id }}/edit"
-      hx-target="#lancamento-{{ lanc.id }}"
-      hx-swap="outerHTML"
+      hx-target="#modal-root"
+      hx-swap="innerHTML"
     >
       <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M12 20h9"/>

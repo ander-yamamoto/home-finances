@@ -1,0 +1,109 @@
+<div
+  id="lancamento-modal-backdrop"
+  class="modal-backdrop"
+  onclick="if (event.target === this) this.remove();"
+>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
+    <div class="modal-header">
+      <h3 id="modal-titulo">
+        {% if lanc %}Editar lançamento{% else %}Novo lançamento{% endif %}
+      </h3>
+      <button
+        type="button"
+        class="modal-close"
+        aria-label="Fechar"
+        onclick="document.getElementById('lancamento-modal-backdrop')?.remove()"
+      >
+        ✕
+      </button>
+    </div>
+
+    <form
+      class="modal-form"
+      {% if lanc %}
+        hx-put="/lancamentos/{{ lanc.id }}"
+        hx-target="#lancamento-{{ lanc.id }}"
+        hx-swap="outerHTML"
+      {% else %}
+        hx-post="/lancamentos"
+        hx-swap="none"
+      {% endif %}
+      hx-on::after-request="if (event.detail.successful) document.getElementById('lancamento-modal-backdrop')?.remove()"
+    >
+      <label>
+        Data
+        <input
+          type="date"
+          name="data_lanc"
+          value="{{ lanc.data.isoformat() if lanc else data_padrao }}"
+          required
+        >
+      </label>
+
+      <label>
+        Item
+        <select name="item_id" required>
+          <option value="">Selecione...</option>
+          {% for item in itens_orcamento %}
+          <option
+            value="{{ item.id }}"
+            {% if lanc and item.id == lanc.item_id %}selected{% endif %}
+          >
+            {{ item.nome }} ({{ item.categoria.nome }})
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label>
+        Descrição
+        <input
+          type="text"
+          name="descricao"
+          value="{{ lanc.descricao if lanc else '' }}"
+          placeholder="Ex.: Supermercado"
+        >
+      </label>
+
+      <label>
+        Pagamento
+        <select name="modo_pagamento_id" required>
+          {% for modo in modos_pagamento %}
+          <option
+            value="{{ modo.id }}"
+            {% if lanc and modo.id == lanc.modo_pagamento_id %}selected{% endif %}
+          >
+            {{ modo.nome }}
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label>
+        Valor (R$)
+        <input
+          type="number"
+          name="valor"
+          step="0.01"
+          min="0.01"
+          value="{{ lanc.valor if lanc else '' }}"
+          placeholder="0,00"
+          required
+        >
+      </label>
+
+      <div class="modal-actions">
+        <button
+          type="button"
+          class="btn-cancel"
+          onclick="document.getElementById('lancamento-modal-backdrop')?.remove()"
+        >
+          Cancelar
+        </button>
+        <button type="submit" class="btn-save">
+          {% if lanc %}Salvar{% else %}Adicionar{% endif %}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

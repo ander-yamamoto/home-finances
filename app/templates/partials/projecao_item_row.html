@@ -1,20 +1,19 @@
-<div
-  id="projecao-item-{{ item.id }}"
-  style="display: flex; justify-content: space-between; align-items: center; padding: 0.15rem 0; font-size: 0.875rem; line-height: 1.2; border-bottom: 1px solid #f8fafc;"
->
-  <div style="display: flex; align-items: center; gap: 0.35rem;">
-    <span>{{ item.nome }}</span>
-    <span class="pct-badge normal" style="font-size: 0.7rem; padding: 0.1rem 0.35rem;">
-      {{ item.classificacao | capitalize }}
-    </span>
-    {% if item.is_anual %}
-    <span class="pct-badge normal" style="font-size: 0.7rem; padding: 0.1rem 0.35rem;">
-      1/12 (R$ {{ item.valor_anual | brl }}/ano)
-    </span>
-    {% endif %}
+<div id="projecao-item-{{ item.id }}" class="proj-item-row">
+  <div class="proj-item-info">
+    <span class="proj-item-name">{{ item.nome }}</span>
+    <div class="proj-item-badges">
+      <span class="pct-badge normal" style="font-size: 0.7rem; padding: 0.1rem 0.35rem;">
+        {{ item.classificacao | capitalize }}
+      </span>
+      {% if item.is_anual %}
+      <span class="pct-badge normal" style="font-size: 0.7rem; padding: 0.1rem 0.35rem;">
+        1/12 (R$ {{ item.valor_anual | brl }}/ano)
+      </span>
+      {% endif %}
+    </div>
   </div>
 
-  <div style="display: flex; align-items: center; gap: 0.4rem;">
+  <div class="proj-item-right">
     <span style="white-space: nowrap;">R$ {{ item.valor_mensal | brl }}</span>
     <button
       type="button"

@@ -299,6 +299,42 @@ def dashboard(
     )
 
 
+@app.get("/lancamentos/novo/modal", response_class=HTMLResponse)
+def novo_lancamento_modal(
+    request: Request,
+    session: SessionDep,
+    mes: str = "2026-12",
+):
+    mes, ano, mes_num, data_inicio, _ = _parse_mes(mes)
+    hoje_dt = date.today()
+    data_padrao = (
+        hoje_dt.isoformat()
+        if (hoje_dt.year == ano and hoje_dt.month == mes_num)
+        else data_inicio.isoformat()
+    )
+    itens_orcamento = session.exec(
+        select(ItemOrcamento)
+        .options(joinedload(ItemOrcamento.categoria))
+        .where(ItemOrcamento.ativo.is_(True))
+        .order_by(ItemOrcamento.nome)
+    ).all()
+    modos_pagamento = session.exec(
+        select(ModoPagamento)
+        .where(ModoPagamento.ativo.is_(True))
+        .order_by(ModoPagamento.nome)
+    ).all()
+    return templates.TemplateResponse(
+        request,
+        "partials/lancamento_modal.html",
+        {
+            "lanc": None,
+            "data_padrao": data_padrao,
+            "itens_orcamento": itens_orcamento,
+            "modos_pagamento": modos_pagamento,
+        },
+    )
+
+
 @app.get("/projecoes", response_class=HTMLResponse)
 def projecoes(
     request: Request,
@@ -772,6 +808,10 @@ def criar_lancamento(
         f'<span id="contador-lancamentos" class="subtitle" hx-swap-oob="true">'
         f"{resumo['total_registros']} registro(s)</span>"
     )
+    current_url = request.headers.get("HX-Current-URL", "")
+    if current_url and "/lancamentos" not in current_url:
+        return HTMLResponse(content="", headers={"HX-Refresh": "true"})
+
     return HTMLResponse(content=row_html + cards_html + contador_html)
 
 
@@ -833,9 +873,10 @@ def editar_lancamento_form(request: Request, session: SessionDep, lancamento_id:
     ).all()
     return templates.TemplateResponse(
         request,
-        "partials/lancamento_edit_row.html",
+        "partials/lancamento_modal.html",
         {
             "lanc": lanc,
+            "data_padrao": lanc.data.isoformat(),
             "itens_orcamento": itens_orcamento,
             "modos_pagamento": modos_pagamento,
         },
