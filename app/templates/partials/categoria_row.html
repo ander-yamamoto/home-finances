@@ -1,12 +1,11 @@
+{% from "partials/icone_categoria.html" import icone_svg %}
+
 <div
   id="categoria-{{ cat.id }}"
   style="display: flex; justify-content: space-between; align-items: center; padding: 0.45rem 0; border-bottom: 1px solid #f1f5f9; font-size: 0.95rem;"
 >
   <div style="display: flex; align-items: center; gap: 0.5rem;">
-    <span
-      style="display: inline-block; width: 12px; height: 12px; border-radius: 999px; background: {{ cat.cor }};"
-      title="{{ cat.cor }}"
-    ></span>
+    {{ icone_svg(cat.icone, cat.cor, 16) }}
     <span {% if not cat.ativa %}style="color: #94a3b8; text-decoration: line-through;"{% endif %}>
       {{ cat.nome }}
     </span>
@@ -17,7 +16,7 @@
     {% endif %}
   </div>
 
-  <div style="display: flex; align-items: center; gap: 0.25rem;">
+  <div style="display: flex; align-items: center; gap: 0.25rem; flex-shrink: 0;">
     <button
       type="button"
       class="outline"

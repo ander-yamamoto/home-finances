@@ -1,0 +1,31 @@
+{% from "partials/icone_categoria.html" import icone_svg %}
+
+{% macro icone_picker(icones, selected='tag', picker_id='icone-picker') -%}
+  <details class="icon-picker" id="{{ picker_id }}">
+    <summary class="icon-picker-trigger" title="Escolher ícone" aria-label="Escolher ícone">
+      <span class="icon-picker-preview">
+        {{ icone_svg(selected, 'currentColor', 18) }}
+      </span>
+      <span class="icon-picker-caret" aria-hidden="true">▾</span>
+    </summary>
+
+    <div class="icon-picker-grid" role="radiogroup" aria-label="Ícones disponíveis">
+      {% for val, label in icones %}
+      <label class="icon-picker-option" title="{{ label }}">
+        <input
+          type="radio"
+          name="icone"
+          value="{{ val }}"
+          {% if val == selected %}checked{% endif %}
+          onchange="
+            const picker = this.closest('.icon-picker');
+            picker.querySelector('.icon-picker-preview').innerHTML = this.nextElementSibling.outerHTML;
+            picker.removeAttribute('open');
+          "
+        >
+        {{ icone_svg(val, 'currentColor', 18) }}
+      </label>
+      {% endfor %}
+    </div>
+  </details>
+{%- endmacro %}

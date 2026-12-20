@@ -1,24 +1,36 @@
-<section
-  id="cards-resumo"
-  class="cards-grid"
-  {% if oob %}hx-swap-oob="true"{% endif %}
->
-  <div class="summary-card card-green">
-    <div class="card-body">
-      <span class="card-title">Entradas</span>
-      <strong class="card-amount text-green">R$ {{ total_entradas | brl }}</strong>
-    </div>
-  </div>
-  <div class="summary-card card-orange">
-    <div class="card-body">
-      <span class="card-title">Saídas</span>
-      <strong class="card-amount">R$ {{ total_saidas | brl }}</strong>
-    </div>
-  </div>
-  <div class="summary-card card-green">
-    <div class="card-body">
-      <span class="card-title">Saldo do Mês</span>
-      <strong class="card-amount text-green">R$ {{ saldo | brl }}</strong>
-    </div>
-  </div>
-</section>
+{% set cards_id = "cards-resumo" %}
+{% set cards = [
+  {
+    "titulo": "Gastos",
+    "desc": "Saídas / entradas reais",
+    "icone": "cart",
+    "tipo": "donut",
+    "val_main": total_saidas,
+    "val_sub": total_entradas
+  },
+  {
+    "titulo": "Provisões Anuais",
+    "desc": "Anuais / entradas prev.",
+    "icone": "calendar",
+    "tipo": "donut",
+    "val_main": total_provisoes,
+    "val_sub": entradas_previstas
+  },
+  {
+    "titulo": "Gastos Fixos",
+    "desc": "Fixos / entradas reais",
+    "icone": "lock",
+    "tipo": "donut",
+    "val_main": total_fixos_reais,
+    "val_sub": total_entradas
+  },
+  {
+    "titulo": "Saldo Real",
+    "desc": "Entradas − saídas reais",
+    "tipo": "valor",
+    "val_main": total_entradas,
+    "val_sub": total_saidas,
+    "valor_final": saldo
+  }
+] %}
+{% include "partials/cards.html" %}

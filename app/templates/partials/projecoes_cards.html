@@ -1,30 +1,36 @@
-<section
-  id="projecoes-cards-resumo"
-  class="cards-grid"
-  {% if oob %}hx-swap-oob="true"{% endif %}
->
-  <div class="summary-card card-green">
-    <div class="card-body">
-      <span class="card-title">Entradas Previstas</span>
-      <strong class="card-amount text-green">R$ {{ entradas_previstas | brl }}</strong>
-    </div>
-  </div>
-  <div class="summary-card card-orange">
-    <div class="card-body">
-      <span class="card-title">Total Projetado</span>
-      <strong class="card-amount">R$ {{ total_projetado | brl }}</strong>
-    </div>
-  </div>
-  <div class="summary-card">
-    <div class="card-body">
-      <span class="card-title">Provisões (Anuais)</span>
-      <strong class="card-amount">R$ {{ total_provisoes | brl }}</strong>
-    </div>
-  </div>
-  <div class="summary-card card-green">
-    <div class="card-body">
-      <span class="card-title">Saldo Projetado</span>
-      <strong class="card-amount text-green">R$ {{ saldo_projetado | brl }}</strong>
-    </div>
-  </div>
-</section>
+{% set cards_id = "projecoes-cards-resumo" %}
+{% set cards = [
+  {
+    "titulo": "Projeção",
+    "desc": "Saídas / entradas prev.",
+    "icone": "wallet",
+    "tipo": "donut",
+    "val_main": total_projetado,
+    "val_sub": entradas_previstas
+  },
+  {
+    "titulo": "Provisões Anuais",
+    "desc": "Anuais / entradas prev.",
+    "icone": "calendar",
+    "tipo": "donut",
+    "val_main": total_provisoes,
+    "val_sub": entradas_previstas
+  },
+  {
+    "titulo": "Gastos Fixos",
+    "desc": "Fixos / entradas prev.",
+    "icone": "lock",
+    "tipo": "donut",
+    "val_main": total_fixos_projetado,
+    "val_sub": entradas_previstas
+  },
+  {
+    "titulo": "Saldo Projetado",
+    "desc": "Entradas − saídas prev.",
+    "tipo": "valor",
+    "val_main": entradas_previstas,
+    "val_sub": total_projetado,
+    "valor_final": saldo_projetado
+  }
+] %}
+{% include "partials/cards.html" %}
