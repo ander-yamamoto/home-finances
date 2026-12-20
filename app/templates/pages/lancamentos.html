@@ -4,75 +4,19 @@
 
 {% block content %}
 <style>
-  .form-lancamento {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 0.75rem;
-    align-items: end;
-    margin-top: 1rem;
+  .date-short {
+    display: none;
   }
 
-  /* Impede que o <select> com texto longo estoure a coluna do grid */
-  .form-lancamento label {
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
-    margin: 0;
-    min-width: 0;
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--text);
-  }
+  @media (max-width: 768px) {
+    .date-full {
+      display: none;
+    }
 
-  .form-lancamento input,
-  .form-lancamento select,
-  .form-lancamento button {
-    width: 100%;
-    min-width: 0;
-    height: 38px;
-    padding: 0 0.65rem;
-    margin: 0;
-    font-family: inherit;
-    font-size: 0.9rem;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--text);
-  }
-
-  .form-lancamento select {
-    text-overflow: ellipsis;
-    overflow: hidden;
-    white-space: nowrap;
-  }
-
-  .form-lancamento input:focus,
-  .form-lancamento select:focus {
-    outline: none;
-    border-color: var(--green);
-    box-shadow: 0 0 0 3px var(--green-soft);
-  }
-
-  .form-lancamento button[type="submit"] {
-    background: var(--green);
-    color: #fff;
-    border: none;
-    font-weight: 600;
-    cursor: pointer;
-    transition: opacity 0.15s ease;
-  }
-
-  .form-lancamento button[type="submit"]:hover {
-    opacity: 0.9;
-  }
-
-  /* Em telas pequenas, garante 2 colunas limpas (e botão ocupando a largura se preferir) */
-  @media (max-width: 600px) {
-    .form-lancamento {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    .date-short {
+      display: inline;
     }
   }
-
   @media (max-width: 768px) {
     .tabela-lancamentos .hide-mobile {
       display: none !important;
@@ -126,55 +70,6 @@
 
 {% include "partials/lancamentos_cards.html" %}
 
-<section class="panel" style="margin-bottom: 1.5rem;">
-  <details open>
-    <summary style="font-weight: 600; cursor: pointer;">+ Novo lançamento</summary>
-    <form
-      class="form-lancamento"
-      hx-post="/lancamentos"
-      hx-target="#tabela-lancamentos-body"
-      hx-swap="afterbegin"
-      hx-on::after-request="if(event.detail.successful) this.reset()"
-    >
-      <label>
-        Data
-        <input type="date" name="data_lanc" value="{{ data_padrao }}" required>
-      </label>
-
-      <label>
-        Item
-        <select name="item_id" required>
-          <option value="">Selecione...</option>
-          {% for item in itens_orcamento %}
-          <option value="{{ item.id }}">{{ item.nome }} ({{ item.categoria.nome }})</option>
-          {% endfor %}
-        </select>
-      </label>
-
-      <label>
-        Descrição
-        <input type="text" name="descricao" placeholder="Ex.: Supermercado">
-      </label>
-
-      <label>
-        Pagamento
-        <select name="modo_pagamento_id" required>
-          {% for modo in modos_pagamento %}
-          <option value="{{ modo.id }}">{{ modo.nome }}</option>
-          {% endfor %}
-        </select>
-      </label>
-
-      <label>
-        Valor (R$)
-        <input type="number" name="valor" step="0.01" min="0.01" placeholder="0,00" required>
-      </label>
-
-      <button type="submit">Adicionar</button>
-    </form>
-  </details>
-</section>
-
 <section class="panel">
   <div class="panel-header">
     <h3>Movimentações de {{ mes_referencia }}</h3>
@@ -197,7 +92,7 @@
           <th class="sortable hide-mobile" data-col="3" data-type="text" style="padding: 0.75rem 0.5rem;">
             Descrição <span class="sort-icon">↕</span>
           </th>
-          <th class="sortable col-pagamento" data-col="4" data-type="text" style="padding: 0.75rem 0.5rem;">
+          <th class="sortable col-pagamento hide-mobile" data-col="4" data-type="text" style="padding: 0.75rem 0.5rem;">
             Pagamento <span class="sort-icon">↕</span>
           </th>
           <th class="sortable" data-col="5" data-type="number" style="padding: 0.75rem 0.5rem; text-align: right;">
@@ -265,8 +160,10 @@
         );
 
         rows.sort((a, b) => {
-          const textA = a.children[colIndex]?.innerText.trim() || "";
-          const textB = b.children[colIndex]?.innerText.trim() || "";
+          const cellA = a.children[colIndex];
+          const cellB = b.children[colIndex];
+          const textA = (type === "date" ? cellA?.querySelector(".date-full")?.textContent : cellA?.innerText)?.trim() || "";
+          const textB = (type === "date" ? cellB?.querySelector(".date-full")?.textContent : cellB?.innerText)?.trim() || "";
           let cmp = 0;
 
           if (type === "number") {
