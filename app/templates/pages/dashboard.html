@@ -172,7 +172,7 @@
     <div class="panel-legend">
       <span class="legend-real">Efetuado</span> / <span class="legend-proj">Projetado</span>
       <span class="legend-sep">|</span>
-      <span>% da projeção</span>
+      <span>Balanço</span>
     </div>
   </div>
 
@@ -182,6 +182,8 @@
     {% set pct_real = (cat.real / cat.projetado * 100) if cat.projetado > 0 else 0 %}
     {% set pct_bar = 100 if cat_sem_proj else (pct_real if pct_real <= 100 else 100) %}
     {% set status = "alerta" if (cat_sem_proj or pct_real > 100) else ("atencao" if pct_real >= 80 else "normal") %}
+    {% set cat_balanco = cat.projetado - cat.real %}
+    {% set cat_bal_status = "normal" if cat_balanco >= 0 else "alerta" %}
     <details class="categoria-accordion">
       <summary class="categoria-row categoria-summary">
         <div class="cat-info">
@@ -223,12 +225,15 @@
           <span class="val-proj">R$ {{ cat.projetado | brl }}</span>
         </div>
 
-        <div class="progress-bar">
+        <div class="progress-bar progress-bar-labeled">
           <div class="progress-fill {{ status }}" style="width: {{ '%.1f'|format(pct_bar) }}%;"></div>
+          <span class="progress-label">
+            {% if cat_sem_proj %}∞{% else %}{{ pct_real | pct }}{% endif %}
+          </span>
         </div>
 
-        <span class="pct-badge {{ status }}">
-          {% if cat_sem_proj %}∞{% else %}{{ pct_real | pct }}{% endif %}
+        <span class="pct-badge balanco-badge {{ status }}">
+          {% if cat_balanco > 0 %}+{% elif cat_balanco < 0 %}−{% endif %} R$ {{ (cat_balanco | abs) | brl }}
         </span>
       </summary>
 
@@ -238,6 +243,8 @@
           {% set item_pct = (item.real / item.projetado * 100) if item.projetado > 0 else 0 %}
           {% set item_bar = 100 if item_sem_proj else (item_pct if item_pct <= 100 else 100) %}
           {% set item_status = "alerta" if (item_sem_proj or item_pct > 100) else ("atencao" if item_pct >= 80 else "normal") %}
+          {% set item_balanco = item.projetado - item.real %}
+          {% set item_bal_status = "normal" if item_balanco >= 0 else "alerta" %}
           <div class="item-row">
             <span class="item-name">{{ item.nome }}</span>
 
@@ -252,6 +259,10 @@
                 {% if item_sem_proj %}∞{% else %}{{ item_pct | pct }}{% endif %}
               </span>
             </div>
+
+            <span class="pct-badge balanco-badge {{ item_status }}">
+              {% if item_balanco > 0 %}+{% elif item_balanco < 0 %}−{% endif %} R$ {{ (item_balanco | abs) | brl }}
+            </span>
           </div>
         {% else %}
           <p class="cat-itens-empty">Nenhum item projetado ou lançado nesta categoria.</p>
@@ -263,8 +274,7 @@
 
   <p class="panel-footnote">
     <span class="info-dot">i</span>
-    Percentual calculado com base na sua projeção de gastos para o período selecionado.
-    Cores: verde (&lt; 80%), âmbar (80%–100%), laranja (&gt; 100%).
+    Percentual gasto em relação à projeção (verde &lt; 80%, âmbar 80%–100%, laranja &gt; 100%).
   </p>
 </section>
 {% endblock %}
